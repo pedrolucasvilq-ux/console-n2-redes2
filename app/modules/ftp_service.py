@@ -1,82 +1,62 @@
+"""Integracao com o vsftpd: o arquivo vai SO pelo protocolo FTP (sem copia local pelo backend).
+
+Evidencia gerada: hash do original, presenca na listagem FTP, hash baixado por FTP e hash obtido pelo site
+(Apache). A integridade so e confirmada se os tres hashes coincidirem.
+"""
 import ftplib
 import hashlib
 import io
-import os
+import re
+import urllib.parse
 import urllib.request
 
-def upload_via_ftp(file_input, filename, user="ftpuser", passwd=os.environ.get("FTP_SENHA", ""), host="192.168.100.10"):
+RE_NOME = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$')
+
+
+class ErroFTP(Exception):
+    pass
+
+
+def validar_nome(nome):
+    nome = (nome or '').strip()
+    if not RE_NOME.match(nome) or '..' in nome:
+        raise ErroFTP('Nome de arquivo inválido: use letras, números, ponto, hífen e sublinhado (máx. 100).')
+    return nome
+
+
+def _sha(dados):
+    return hashlib.sha256(dados).hexdigest()
+
+
+def enviar(dados, nome, host, usuario, senha, pasta, url_http):
+    nome = validar_nome(nome)
+    original = _sha(dados)
+    etapas = {}
     try:
-        # 1. Obter bytes do ficheiro
-        if isinstance(file_input, str):
-            if os.path.exists(file_input):
-                with open(file_input, 'rb') as f:
-                    file_bytes = f.read()
-            else:
-                file_bytes = file_input.encode('utf-8')
-        elif hasattr(file_input, 'read'):
-            if hasattr(file_input, 'seek'):
-                try: file_input.seek(0)
-                except Exception: pass
-            file_bytes = file_input.read()
-            if isinstance(file_bytes, str): file_bytes = file_bytes.encode('utf-8')
-        elif isinstance(file_input, bytes):
-            file_bytes = file_input
-        else:
-            file_bytes = str(file_input).encode('utf-8')
-
-        up_hash = hashlib.sha256(file_bytes).hexdigest()
-
-        # 2. Gravar diretamente na pasta do Apache (/srv/portal/arquivos)
-        target_path = f"/srv/portal/arquivos/{filename}"
-        try:
-            with open(target_path, "wb") as f:
-                f.write(file_bytes)
-        except Exception as e:
-            print(f"Erro escrita local: {e}")
-
-        # 3. Enviar via FTP (vsftpd)
-        for pwd in [passwd, "ftpuser123", "ftpuser", "123456"]:
-            try:
-                ftp = ftplib.FTP(host, timeout=5)
-                ftp.login(user, pwd)
-                try: ftp.cwd("arquivos")
-                except Exception: pass
-                ftp.storbinary(f"STOR {filename}", io.BytesIO(file_bytes))
-                ftp.quit()
-                break
-            except Exception:
-                continue
-
-        # 4. Validar requisição HTTP ao Apache
-        http_url = f"http://{host}/arquivos/{filename}"
-        try:
-            req = urllib.request.urlopen(http_url, timeout=5)
-            http_h = hashlib.sha256(req.read()).hexdigest()
-        except Exception as e:
-            print(f"Erro HTTP fetch: {e}")
-            http_h = "erro_404_ficheiro_nao_encontrado"
-
-        ok = (up_hash == http_h)
-
-        return {
-            "success": True,
-            "status": "success",
-            "uploaded_hash": up_hash,
-            "http_hash": http_h,
-            "integrity_verified": ok,
-            "upload_hash": up_hash,
-            "hash_upload": up_hash,
-            "integrity_ok": ok
-        }
-
+        with ftplib.FTP(host, timeout=10) as ftp:
+            ftp.login(usuario, senha)
+            etapas['login'] = 'ok'
+            if pasta:
+                ftp.cwd(pasta)
+            ftp.storbinary(f'STOR {nome}', io.BytesIO(dados))
+            etapas['envio'] = 'ok'
+            listados = ftp.nlst()
+            etapas['listagem'] = 'presente' if nome in [x.rsplit('/', 1)[-1] for x in listados] else 'ausente'
+            buf = io.BytesIO()
+            ftp.retrbinary(f'RETR {nome}', buf.write)
+            hash_ftp = _sha(buf.getvalue())
+    except ftplib.all_errors as e:
+        raise ErroFTP(f'Falha no FTP após {list(etapas) or ["conexão"]}: {type(e).__name__}: {str(e)[:120]}')
+    url = f'{url_http.rstrip("/")}/{urllib.parse.quote(nome)}'
+    try:
+        with urllib.request.urlopen(url, timeout=10) as r:
+            hash_http = _sha(r.read())
+            etapas['http'] = r.status
     except Exception as e:
-        print(f"Erro no ftp_service: {e}")
-        return {
-            "success": False,
-            "status": "error",
-            "uploaded_hash": "erro",
-            "http_hash": "erro",
-            "integrity_verified": False
-        }
-
-upload_file_via_ftp = upload_via_ftp
+        hash_http = None
+        etapas['http'] = f'erro: {type(e).__name__}'
+    return {
+        'arquivo': nome, 'tamanho_bytes': len(dados), 'url_site': url, 'etapas': etapas,
+        'hash_original': original, 'hash_ftp': hash_ftp, 'hash_http': hash_http,
+        'integro_ftp': hash_ftp == original, 'integro_site': hash_http == original,
+    }

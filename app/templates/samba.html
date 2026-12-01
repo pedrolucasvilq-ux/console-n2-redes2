@@ -1,0 +1,149 @@
+{% extends 'base.html' %}
+{% block titulo %}Arquivos em rede (Samba){% endblock %}
+{% block cabecalho %}Arquivos em rede • Samba (SMB) • serviço exclusivo (opção 9){% endblock %}
+{% block conteudo %}
+<div class="d-flex flex-wrap gap-2 mb-3" role="tablist" aria-label="Seções do Samba">
+    <button class="btn btn-outline-dark btn-sm tab-btn" role="tab" aria-selected="true" data-alvo="s-resumo">Resumo e operação</button>
+    <button class="btn btn-outline-dark btn-sm tab-btn" role="tab" aria-selected="false" data-alvo="s-comp">Compartilhamentos</button>
+    <button class="btn btn-outline-dark btn-sm tab-btn" role="tab" aria-selected="false" data-alvo="s-usr">Usuários, grupos e cotas</button>
+    <button class="btn btn-outline-dark btn-sm tab-btn" role="tab" aria-selected="false" data-alvo="s-ses">Sessões</button>
+    <button class="btn btn-outline-dark btn-sm tab-btn" role="tab" aria-selected="false" data-alvo="s-teste">Testar acesso</button>
+    <button class="btn btn-outline-dark btn-sm tab-btn" role="tab" aria-selected="false" data-alvo="s-ver">Versões</button>
+    <button class="btn btn-outline-dark btn-sm tab-btn" role="tab" aria-selected="false" data-alvo="s-logs">Logs</button>
+</div>
+<div id="avisoGeral" class="mb-3" aria-live="polite"></div>
+
+<section id="s-resumo" class="tab-section" role="tabpanel">
+    <div class="row g-3 mb-3" id="cartoesSamba">
+        <div class="col-md-3"><div class="card-custom"><span class="metric-title">smbd</span><div class="metric-val" id="smbdEstado">--</div><div class="fonte">systemctl is-active smbd</div></div></div>
+        <div class="col-md-3"><div class="card-custom"><span class="metric-title">Porta 445/TCP</span><div class="metric-val" id="porta445">--</div><div class="fonte">ss -tln sport 445</div></div></div>
+        <div class="col-md-3"><div class="card-custom"><span class="metric-title">Configuração</span><div class="metric-val" id="testparm">--</div><div class="fonte" id="versaoAtual"></div></div></div>
+        <div class="col-md-3"><div class="card-custom"><span class="metric-title">Disco /srv/arquivos</span><div class="metric-val" id="discoSamba">--</div><div class="fonte" id="discoOpcoes"></div></div></div>
+    </div>
+    <div class="card-custom mb-3">
+        <div class="fonte mb-2" id="coletaInfo"></div>
+        <div class="small mb-2" id="sambaVersao"></div>
+        {% if pode('operar') %}
+        <h2 class="h6 fw-bold mt-2">Ciclo de vida (smbd e nmbd)</h2>
+        <div class="d-flex gap-2 flex-wrap">
+            <button class="btn btn-success btn-sm" data-servico="start">Iniciar</button>
+            <button class="btn btn-warning btn-sm" data-servico="restart">Reiniciar</button>
+            <button class="btn btn-danger btn-sm" data-servico="stop">Parar</button>
+        </div>
+        {% else %}<p class="small text-muted mb-0">Seu perfil só consulta este módulo.</p>{% endif %}
+        <div id="servicoResult" class="mt-2" aria-live="polite"></div>
+    </div>
+</section>
+
+<section id="s-comp" class="tab-section d-none" role="tabpanel">
+    <div class="card-custom mb-3">
+        <h2 class="h6 fw-bold">Compartilhamentos gerenciados</h2>
+        <div class="table-responsive"><table class="table table-sm align-middle">
+            <thead><tr><th>Nome</th><th>Caminho</th><th>Leitura</th><th>Escrita</th><th>Criptografia</th><th>Visível</th><th></th></tr></thead>
+            <tbody id="tbComp"><tr><td colspan="7">Carregando…</td></tr></tbody></table></div>
+    </div>
+    {% if pode('configurar') %}
+    <div class="card-custom mb-3">
+        <h2 class="h6 fw-bold">Criar ou alterar compartilhamento</h2>
+        <p class="small text-muted">Cada gravação gera uma nova versão da configuração, validada com <code>testparm</code> antes de entrar em vigor.
+            Se a validação falhar, a versão válida anterior continua ativa.</p>
+        <form id="formComp" class="row g-2">
+            <div class="col-md-3"><label class="form-label" for="cNome">Nome</label><input id="cNome" class="form-control form-control-sm" required pattern="[a-z][a-z0-9_-]{1,30}"></div>
+            <div class="col-md-5"><label class="form-label" for="cComentario">Descrição</label><input id="cComentario" class="form-control form-control-sm" maxlength="80"></div>
+            <div class="col-md-2"><label class="form-label" for="cCripto">Criptografia SMB3</label>
+                <select id="cCripto" class="form-select form-select-sm">{% for c in criptografias %}<option {{ 'selected' if c == 'desired' }}>{{ c }}</option>{% endfor %}</select></div>
+            <div class="col-md-2 d-flex align-items-end"><div class="form-check"><input type="checkbox" id="cNav" class="form-check-input" checked><label for="cNav" class="form-check-label">Visível na rede</label></div></div>
+            <div class="col-md-6"><label class="form-label" for="cLeitura">Somente leitura (Ctrl para vários)</label><select id="cLeitura" class="form-select form-select-sm" multiple size="5"></select></div>
+            <div class="col-md-6"><label class="form-label" for="cEscrita">Leitura e escrita</label><select id="cEscrita" class="form-select form-select-sm" multiple size="5"></select></div>
+            <div class="col-12"><button class="btn btn-primary btn-sm">Salvar e aplicar</button></div>
+        </form>
+        <div id="compResult" class="mt-2" aria-live="polite"></div>
+    </div>
+    {% endif %}
+</section>
+
+<section id="s-usr" class="tab-section d-none" role="tabpanel">
+    <div class="card-custom mb-3">
+        <h2 class="h6 fw-bold">Usuários do Samba e cotas (disco /srv/arquivos)</h2>
+        <div class="fonte mb-2">Uso medido por <code>repquota</code> (coleta do worker). Cota flexível: aviso e prazo de 7 dias; rígida: gravação recusada.</div>
+        <div class="table-responsive"><table class="table table-sm align-middle">
+            <thead><tr><th>Usuário</th><th>Grupos</th><th>Situação</th><th>Uso medido</th><th>Cota flexível / rígida</th><th></th></tr></thead>
+            <tbody id="tbUsr"><tr><td colspan="6">Carregando…</td></tr></tbody></table></div>
+        <h2 class="h6 fw-bold mt-3">Grupos</h2>
+        <div id="listaGrupos" class="mb-2"></div>
+    </div>
+    {% if pode('configurar') %}
+    <div class="row g-3">
+        <div class="col-lg-8"><div class="card-custom">
+            <h2 class="h6 fw-bold" id="tituloUsr">Criar usuário</h2>
+            <form id="formUsr" class="row g-2">
+                <div class="col-md-4"><label class="form-label" for="uNome">Usuário</label><input id="uNome" class="form-control form-control-sm" required></div>
+                <div class="col-md-4"><label class="form-label" for="uSenha">Senha SMB (8–64)</label><input id="uSenha" type="password" class="form-control form-control-sm" autocomplete="new-password"></div>
+                <div class="col-md-4"><label class="form-label" for="uGrupos">Grupos</label><select id="uGrupos" class="form-select form-select-sm" multiple size="3"></select></div>
+                <div class="col-md-3"><label class="form-label" for="uSoft">Cota flexível (MiB)</label><input id="uSoft" type="number" min="1" max="{{ cota_max }}" value="80" class="form-control form-control-sm" required></div>
+                <div class="col-md-3"><label class="form-label" for="uHard">Cota rígida (MiB)</label><input id="uHard" type="number" min="1" max="{{ cota_max }}" value="100" class="form-control form-control-sm" required></div>
+                <div class="col-md-3 d-flex align-items-end"><div class="form-check"><input type="checkbox" id="uHab" class="form-check-input" checked><label for="uHab" class="form-check-label">Habilitado</label></div></div>
+                <div class="col-md-3 d-flex align-items-end gap-2"><button class="btn btn-primary btn-sm" id="uBotao">Criar</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm d-none" id="uCancelar">Cancelar edição</button></div>
+            </form>
+            <div id="usrResult" class="mt-2" aria-live="polite"></div>
+        </div></div>
+        <div class="col-lg-4"><div class="card-custom">
+            <h2 class="h6 fw-bold">Criar grupo</h2>
+            <form id="formGrp" class="d-flex gap-2"><label for="gNome" class="visually-hidden">Nome do grupo</label>
+                <input id="gNome" class="form-control form-control-sm" placeholder="smb-projetos" required><button class="btn btn-primary btn-sm">Criar</button></form>
+            <div id="grpResult" class="mt-2" aria-live="polite"></div>
+        </div></div>
+    </div>
+    {% endif %}
+</section>
+
+<section id="s-ses" class="tab-section d-none" role="tabpanel">
+    <div class="card-custom mb-3">
+        <h2 class="h6 fw-bold">Sessões e conexões ativas (smbstatus)</h2>
+        <div class="table-responsive"><table class="table table-sm"><thead><tr><th>Usuário</th><th>Máquina</th><th>Dialeto</th><th>Cifra</th><th>Assinatura</th></tr></thead><tbody id="tbSes"></tbody></table></div>
+        <div class="table-responsive"><table class="table table-sm"><thead><tr><th>Compartilhamento</th><th>Máquina</th><th>Desde</th><th>Cifra</th></tr></thead><tbody id="tbCon"></tbody></table></div>
+    </div>
+</section>
+
+<section id="s-teste" class="tab-section d-none" role="tabpanel">
+    <div class="card-custom mb-3">
+        <h2 class="h6 fw-bold">Testar acesso de um usuário (via smbclient no servidor)</h2>
+        <p class="small text-muted">Prova rápida pelo console. A prova no cliente real é feita no Ubuntu (roteiro na documentação).
+            A senha é cifrada na fila e apagada ao fim do teste.</p>
+        {% if pode('tarefas_novos') %}
+        <form id="formTeste" class="row g-2 align-items-end">
+            <div class="col-md-3"><label class="form-label" for="tUsr">Usuário SMB</label><select id="tUsr" class="form-select form-select-sm"></select></div>
+            <div class="col-md-3"><label class="form-label" for="tSenha">Senha</label><input id="tSenha" type="password" class="form-control form-control-sm" autocomplete="off" required></div>
+            <div class="col-md-3"><label class="form-label" for="tComp">Compartilhamento</label><select id="tComp" class="form-select form-select-sm"></select></div>
+            <div class="col-md-2"><label class="form-label" for="tAcao">Ação</label><select id="tAcao" class="form-select form-select-sm"><option value="ler">ler (listar)</option><option value="escrever">escrever (gravar e apagar)</option></select></div>
+            <div class="col-md-1"><button class="btn btn-primary btn-sm w-100">Testar</button></div>
+        </form>
+        {% else %}<p class="small">Seu perfil não executa testes.</p>{% endif %}
+        <div id="testeResult" class="mt-2" aria-live="polite"></div>
+    </div>
+</section>
+
+<section id="s-ver" class="tab-section d-none" role="tabpanel">
+    <div class="card-custom mb-3">
+        <h2 class="h6 fw-bold">Versões da configuração gerenciada (/etc/samba/console-shares.conf)</h2>
+        <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Versão</th><th>Situação</th><th>Origem</th><th>Usuário</th><th>Criada</th><th>Motivo</th><th></th></tr></thead><tbody id="tbVer"></tbody></table></div>
+        <div id="verResult" class="mt-2" aria-live="polite"></div>
+        <pre id="verConteudo" class="conf d-none" aria-label="Conteúdo da versão"></pre>
+    </div>
+</section>
+
+<section id="s-logs" class="tab-section d-none" role="tabpanel">
+    <div class="card-custom mb-3">
+        <h2 class="h6 fw-bold">Logs do Samba (smbd, nmbd, log.smbd e auditoria de acesso full_audit)</h2>
+        <form id="formLogs" class="d-flex gap-2 mb-2"><label for="lQ" class="visually-hidden">Filtro</label>
+            <input id="lQ" class="form-control form-control-sm" placeholder="filtrar (ex.: ana, connect, denied)"><button class="btn btn-sm btn-primary">Filtrar</button></form>
+        <div class="fonte mb-2" id="logsInfoS"></div>
+        <div id="logsBox" class="terminal-box">Abra esta aba para carregar.</div>
+        <div id="logsPagS" class="mt-2"></div>
+    </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/samba.js') }}"></script>
+{% endblock %}

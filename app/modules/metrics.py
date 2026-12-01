@@ -1,60 +1,37 @@
-import psutil
+"""Metricas do servidor Debian onde o console executa. Cada valor informa fonte, unidade e horario."""
+import socket
 import time
-import requests
-import subprocess
+from datetime import datetime
 
-def get_system_metrics():
-    cpu_percent = psutil.cpu_percent(interval=1)
+import psutil
+
+
+def get_system_metrics(caminho_disco='/srv/portal/arquivos', host_http='192.168.100.10'):
+    cpu = psutil.cpu_percent(interval=0.5)
     mem = psutil.virtual_memory()
-    disk = psutil.disk_usage('/srv/portal/arquivos')
-    
-    uptime_proc = subprocess.run(['uptime', '-p'], capture_output=True, text=True)
-    uptime_str = uptime_proc.stdout.strip().replace('up ', '')
-    
-    start_time = time.time()
     try:
-        r = requests.get('http://192.168.100.10/', timeout=3)
-        latency_ms = round((time.time() - start_time) * 1000, 2)
-        http_code = r.status_code
-    except Exception:
-        latency_ms = None
-        http_code = 500
+        disco = psutil.disk_usage(caminho_disco)
+    except OSError:
+        disco = psutil.disk_usage('/')
+        caminho_disco = '/'
+    uptime_s = int(time.time() - psutil.boot_time())
+
+    # Latencia: tempo de conexao TCP ao Apache (porta 80). Nao e a latencia de toda a aplicacao.
+    t0 = time.perf_counter()
+    try:
+        with socket.create_connection((host_http, 80), timeout=3):
+            latencia_ms = round((time.perf_counter() - t0) * 1000, 2)
+    except OSError:
+        latencia_ms = None
 
     return {
-        'cpu': cpu_percent,
-        'mem_used_gb': round(mem.used / (1024**3), 2),
-        'mem_total_gb': round(mem.total / (1024**3), 2),
-        'disk_used_gb': round(disk.used / (1024**3), 2),
-        'disk_total_gb': round(disk.total / (1024**3), 2),
-        'uptime': uptime_str,
-        'http_latency_ms': latency_ms,
-        'http_code': http_code,
-        'timestamp': time.strftime('%H:%M:%S')
+        'cpu': {'valor': cpu, 'unidade': '%', 'fonte': 'psutil.cpu_percent (0,5 s) no Debian'},
+        'memoria': {'usado': round(mem.used / 2**30, 2), 'total': round(mem.total / 2**30, 2), 'unidade': 'GiB',
+                    'fonte': 'psutil.virtual_memory no Debian'},
+        'disco': {'usado': round(disco.used / 2**30, 2), 'total': round(disco.total / 2**30, 2), 'unidade': 'GiB',
+                  'caminho': caminho_disco, 'fonte': f'psutil.disk_usage({caminho_disco})'},
+        'uptime': {'valor': uptime_s, 'unidade': 's', 'fonte': 'psutil.boot_time'},
+        'latencia': {'valor': latencia_ms, 'unidade': 'ms',
+                     'fonte': f'conexão TCP de saúde a {host_http}:80 (Apache)'},
+        'coletado_em': datetime.now().astimezone().isoformat(timespec='seconds'),
     }
-
-def check_services():
-    services = [
-        {'name': 'Apache • HTTP', 'svc': 'apache2', 'port': 80},
-        {'name': 'vsftpd • FTP', 'svc': 'vsftpd', 'port': 21},
-        {'name': 'Postfix • SMTP', 'svc': 'postfix', 'port': 25},
-        {'name': 'Dovecot • IMAP', 'svc': 'dovecot', 'port': 143},
-        {'name': 'OpenSSH • SSH', 'svc': 'ssh', 'port': 22}
-    ]
-    status_list = []
-    for s in services:
-        res = subprocess.run(['systemctl', 'is-active', s['svc']], capture_output=True, text=True)
-        state = 'Ativo' if res.stdout.strip() == 'active' else 'Inativo'
-        status_list.append({
-            'name': s['name'],
-            'port': s['port'],
-            'state': state
-        })
-    return status_list
-
-def get_system_logs():
-    try:
-        res = subprocess.run(['journalctl', '-n', '10', '--no-pager'], capture_output=True, text=True)
-        logs = res.stdout.strip().split('\n')
-        return [line for line in logs if line]
-    except Exception as e:
-        return [f"Erro ao obter logs: {e}"]

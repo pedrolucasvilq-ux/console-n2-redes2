@@ -1,48 +1,61 @@
-import smtplib
+"""Envio por SMTP (Postfix) e copia em Enviados por IMAP (Dovecot). Aceitacao SMTP e copia IMAP sao evidencias distintas.
+
+Mantido da versao anterior, com validacao, mensagem identificavel e correcao da escolha da pasta Enviados.
+A senha IMAP e usada so nesta requisicao: nao e gravada nem registrada.
+"""
 import imaplib
+import re
+import smtplib
+import uuid
 from email.mime.text import MIMEText
+from email.utils import formatdate, make_msgid
 
-def send_and_store_email(sender, password, recipient, subject, body):
-    msg = MIMEText(body)
-    msg["Subject"] = subject
-    msg["From"] = sender
-    msg["To"] = recipient
+RE_EMAIL = re.compile(r'^[A-Za-z0-9._-]{1,64}@[A-Za-z0-9.-]{1,120}$')
 
-    smtp_sent = False
+
+class ErroEmail(Exception):
+    pass
+
+
+def enviar(remetente, senha, destinatario, assunto, corpo, host='192.168.100.10'):
+    for e in (remetente, destinatario):
+        if not RE_EMAIL.match(e or ''):
+            raise ErroEmail('Endereço de e-mail inválido.')
+    assunto = (assunto or '').replace('\r', ' ').replace('\n', ' ')[:150]
+    corpo = (corpo or '')[:5000]
+    ident = uuid.uuid4().hex[:8]
+    msg = MIMEText(corpo, _charset='utf-8')
+    msg['Subject'] = f'{assunto} [console {ident}]'
+    msg['From'], msg['To'] = remetente, destinatario
+    msg['Date'] = formatdate(localtime=True)
+    msg['Message-ID'] = make_msgid(domain='console.local')
+    res = {'identificador': ident, 'message_id': msg['Message-ID'], 'smtp_aceito': False, 'imap_enviados': False}
     try:
-        with smtplib.SMTP("192.168.100.10", 25, timeout=5) as smtp:
-            smtp.sendmail(sender, [recipient], msg.as_string())
-        smtp_sent = True
-    except Exception as e:
-        print(f"Erro SMTP: {e}")
-        smtp_sent = False
-
-    stored_imap = False
+        with smtplib.SMTP(host, 25, timeout=10) as smtp:
+            recusados = smtp.sendmail(remetente, [destinatario], msg.as_string())
+            res['smtp_aceito'] = not recusados
+    except (smtplib.SMTPException, OSError) as e:
+        res['erro_smtp'] = f'{type(e).__name__}: {str(e)[:120]}'
     try:
-        imap = imaplib.IMAP4("192.168.100.10", 143, timeout=5)
-        
+        imap = imaplib.IMAP4(host, 143, timeout=10)
         try:
-            imap.login(sender, password)
-        except Exception:
-            user_short = sender.split("@")[0]
-            imap.login(user_short, password)
-
-        status, _ = imap.select("Sent")
-        if status != "OK":
-            status, _ = imap.select("INBOX.Sent")
-            if status != "OK":
-                imap.create("Sent")
-                imap.select("Sent")
-
-        target_folder = "Sent" if status == "OK" else "INBOX.Sent"
-        imap.append(target_folder, None, None, msg.as_bytes())
-        stored_imap = True
-        imap.logout()
-    except Exception as e:
-        print(f"Erro IMAP final: {e}")
-        stored_imap = False
-
-    return {
-        "smtp_sent": smtp_sent,
-        "imap_stored": stored_imap
-    }
+            usuario = remetente.split('@')[0]
+            imap.login(usuario, senha or '')
+            pasta = None
+            for candidata in ('Sent', 'INBOX.Sent'):
+                if imap.select(candidata)[0] == 'OK':
+                    pasta = candidata
+                    break
+            if pasta is None:
+                imap.create('Sent')
+                pasta = 'Sent'
+            res['imap_enviados'] = imap.append(pasta, '\\Seen', None, msg.as_bytes())[0] == 'OK'
+            res['pasta_enviados'] = pasta
+        finally:
+            try:
+                imap.logout()
+            except Exception:
+                pass
+    except (imaplib.IMAP4.error, OSError) as e:
+        res['erro_imap'] = f'{type(e).__name__}: {str(e)[:120]}'
+    return res

@@ -1,0 +1,20 @@
+[Unit]
+Description=Console Integrado N2 - worker (executor de tarefas e coletas)
+After=network-online.target console-web.service
+Wants=network-online.target
+
+[Service]
+User=consolexec
+Group=console
+SupplementaryGroups=systemd-journal
+UMask=0007
+EnvironmentFile=/etc/console-n2/console.env
+WorkingDirectory=/opt/console-n2
+ExecStart=/opt/console-n2/venv/bin/python -m app.worker
+Restart=always
+RestartSec=3
+# O worker precisa de sudo (restrito no sudoers), por isso nao usa NoNewPrivileges.
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

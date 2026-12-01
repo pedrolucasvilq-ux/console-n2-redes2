@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block titulo %}Auditoria{% endblock %}
+{% block conteudo %}
+<h1 class="h4 fw-bold mb-3">Auditoria {% if usuario['papel'] != 'Admin' %}(somente as suas ações){% else %}(global){% endif %}</h1>
+<div class="card-custom">
+    <p class="small text-muted">Registro somente de inserção: o painel não edita nem apaga eventos (gatilhos no banco).
+        Isso não torna o registro inviolável para um administrador do banco ou do sistema operacional.</p>
+    <form id="formAud" class="row g-2 align-items-end mb-3">
+        {% if usuario['papel'] == 'Admin' %}
+        <div class="col-md-2"><label class="form-label" for="aUsuario">Usuário</label><input id="aUsuario" class="form-control form-control-sm"></div>
+        {% endif %}
+        <div class="col-md-2"><label class="form-label" for="aRecurso">Recurso</label>
+            <select id="aRecurso" class="form-select form-select-sm"><option value="">todos</option><option>console</option><option>samba</option>
+                <option>ftp</option><option>email</option><option>sistema</option><option>usuarios</option><option>auditoria</option><option>logs</option></select></div>
+        <div class="col-md-2"><label class="form-label" for="aResultado">Resultado</label>
+            <select id="aResultado" class="form-select form-select-sm"><option value="">todos</option><option>ok</option><option>solicitada</option>
+                <option>concluida</option><option>falha</option><option>recusada</option><option>desconhecido</option><option>bloqueado</option></select></div>
+        <div class="col-md-4"><label class="form-label" for="aQ">Texto ou correlação</label><input id="aQ" class="form-control form-control-sm"></div>
+        <div class="col-md-2"><button class="btn btn-primary btn-sm w-100">Filtrar</button></div>
+    </form>
+    <div class="fonte mb-2" id="audInfo"></div>
+    <div class="table-responsive"><table class="table table-sm align-middle">
+        <thead><tr><th>Instante</th><th>Usuário</th><th>Perfil</th><th>Recurso</th><th>Ação</th><th>Resultado</th><th>Correlação</th><th>Detalhes</th></tr></thead>
+        <tbody id="tbAud"><tr><td colspan="8">Carregando…</td></tr></tbody></table></div>
+    <div id="audPag"></div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/admin.js') }}"></script>{% endblock %}

@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block titulo %}Tarefas{% endblock %}
+{% block conteudo %}
+<h1 class="h4 fw-bold mb-3">Tarefas {% if usuario['papel'] != 'Admin' %}(somente as suas){% endif %}</h1>
+<div class="card-custom">
+    <p class="small text-muted">Estados: solicitada → em execução → concluída / falha. "Resultado desconhecido" indica tempo
+        esgotado: o worker verifica o servidor (reconciliação) antes de liberar o serviço.</p>
+    <div class="table-responsive"><table class="table table-sm align-middle">
+        <thead><tr><th>#</th><th>Tipo</th><th>Situação</th><th>Usuário</th><th>Criada</th><th>Duração</th><th>Detalhe</th></tr></thead>
+        <tbody id="tbTarefas"><tr><td colspan="7">Carregando…</td></tr></tbody></table></div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/admin.js') }}"></script>{% endblock %}

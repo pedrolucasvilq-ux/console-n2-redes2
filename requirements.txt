@@ -1,0 +1,5 @@
+# Versoes minimas testadas; as versoes exatas instaladas ficam em requirements.lock (gerado pelo setup).
+Flask>=3.0,<4
+gunicorn>=22,<24
+cryptography>=42
+psutil>=5.9

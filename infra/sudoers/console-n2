@@ -1,0 +1,5 @@
+# /etc/sudoers.d/console-n2 (root:root 0440) - instalado pelo deploy/setup.sh
+# Somente a conta tecnica do worker recebe privilegio, e somente para os scripts fixos do console.
+# A conta do web (`console`) NAO tem sudo. Os scripts validam todos os argumentos.
+Defaults:consolexec !requiretty, env_reset, secure_path="/usr/sbin:/usr/bin:/sbin:/bin"
+consolexec ALL=(root) NOPASSWD: /usr/local/sbin/console-samba, /usr/local/sbin/console-sistema

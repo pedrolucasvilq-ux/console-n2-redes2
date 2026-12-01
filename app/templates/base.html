@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf" content="{{ csrf_token }}">
+    <meta name="servidor" content="{{ servidor_nome }} ({{ servidor_ip }})">
+    <title>{% block titulo %}Console{% endblock %} - Console Integrado N2</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/console.css') }}">
+</head>
+<body>
+<a class="visually-hidden-focusable" href="#conteudo">Pular para o conteúdo</a>
+<div class="wrapper">
+    <nav class="sidebar" aria-label="Menu principal">
+        <div class="brand-box">
+            <div class="brand-icon" aria-hidden="true">IF</div>
+            <div>
+                <div class="fw-bold brand-title">INSTITUTO FEDERAL</div>
+                <small class="text-white-50 brand-sub">Ceará • Redes II</small>
+            </div>
+        </div>
+        {% set ep = request.endpoint or '' %}
+        <ul class="nav-sidebar">
+            <li><a href="{{ url_for('painel.inicio') }}" class="nav-link {{ 'active' if ep == 'painel.inicio' }}">Visão geral e serviços</a></li>
+            <li><a href="{{ url_for('samba.pagina') }}" class="nav-link {{ 'active' if ep.startswith('samba.') }}">Arquivos em rede (Samba)</a></li>
+            <li><span class="nav-link disabled text-white-50">DNS <span class="badge badge-prox ms-auto">próxima etapa</span></span></li>
+            <li><span class="nav-link disabled text-white-50">DHCP <span class="badge badge-prox ms-auto">próxima etapa</span></span></li>
+            <li><span class="nav-link disabled text-white-50">Laboratórios virtuais <span class="badge badge-prox ms-auto">próxima etapa</span></span></li>
+            <li><a href="{{ url_for('admin.tarefas_pagina') }}" class="nav-link {{ 'active' if ep == 'admin.tarefas_pagina' }}">Tarefas</a></li>
+            {% if pode('auditoria') %}
+            <li><a href="{{ url_for('admin.auditoria') }}" class="nav-link {{ 'active' if ep == 'admin.auditoria' }}">Auditoria</a></li>
+            {% endif %}
+            {% if pode('usuarios') %}
+            <li><a href="{{ url_for('admin.usuarios') }}" class="nav-link {{ 'active' if ep == 'admin.usuarios' }}">Usuários do console</a></li>
+            {% endif %}
+        </ul>
+        <div class="mt-auto p-3 small text-white-50">v{{ versao }}</div>
+    </nav>
+    <div class="content">
+        <header class="top-header">
+            <span class="fw-medium">{% block cabecalho %}Console integrado de serviços{% endblock %}</span>
+            <div class="d-flex align-items-center gap-3">
+                <span class="badge bg-dark" title="Servidor selecionado para as ações">Servidor: {{ servidor_nome }} • {{ servidor_ip }}</span>
+                <span class="fw-semibold">{{ usuario['username'] }}</span>
+                <span class="badge bg-info text-dark">Perfil: {{ usuario['papel'] }}</span>
+                <form method="post" action="{{ url_for('auth.logout') }}" class="m-0">
+                    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+                    <button class="btn btn-outline-danger btn-sm">Sair</button>
+                </form>
+            </div>
+        </header>
+        <main id="conteudo" class="main-container">
+            {% block conteudo %}{% endblock %}
+        </main>
+    </div>
+</div>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

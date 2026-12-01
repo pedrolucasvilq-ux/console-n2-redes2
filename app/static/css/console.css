@@ -1,0 +1,25 @@
+:root { --sidebar-bg: #0b3c26; --sidebar-hover: #135838; --main-bg: #f4f6f9; --card-border: #e9ecef; }
+body { background-color: var(--main-bg); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; margin: 0; }
+.wrapper { display: flex; min-height: 100vh; }
+.sidebar { width: 260px; background-color: var(--sidebar-bg); color: #fff; flex-shrink: 0; display: flex; flex-direction: column; }
+.content { flex-grow: 1; display: flex; flex-direction: column; min-width: 0; }
+.brand-box { padding: 1.5rem 1.25rem; border-bottom: 1px solid rgba(255,255,255,.1); display: flex; align-items: center; gap: 12px; }
+.brand-icon { width: 32px; height: 32px; background: #198754; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+.brand-title { font-size: .9rem; line-height: 1.1; } .brand-sub { font-size: .75rem; }
+.nav-sidebar { padding: 1rem 0; list-style: none; margin: 0; }
+.nav-sidebar .nav-link { color: #e3ebef; padding: .7rem 1.25rem; display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 500; font-size: .95rem; }
+.nav-sidebar a.nav-link:hover, .nav-sidebar a.nav-link:focus, .nav-sidebar .nav-link.active { color: #fff; background-color: var(--sidebar-hover); border-left: 4px solid #20c997; }
+.nav-sidebar a.nav-link:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+.badge-prox { font-size: .65rem; background: rgba(255,255,255,.15); color: #cfd8dc; }
+.top-header { background: #fff; border-bottom: 1px solid var(--card-border); padding: .85rem 2rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.main-container { padding: 1.75rem 2rem; }
+.card-custom { background: #fff; border: 1px solid var(--card-border); border-radius: 10px; padding: 1.25rem; height: 100%; }
+.metric-val { font-size: 1.5rem; font-weight: 700; color: #212529; margin-top: 4px; }
+.metric-title { font-size: .8rem; color: #555; text-transform: uppercase; letter-spacing: .5px; }
+.fonte { font-size: .72rem; color: #555; }
+.terminal-box { background: #1e1e1e; color: #b7f7c9; font-family: monospace; padding: 1rem; border-radius: 8px; font-size: .8rem; max-height: 420px; overflow-y: auto; white-space: pre-wrap; word-break: break-all; }
+.estado { font-weight: 600; }
+.estado-ativo { color: #137333; } .estado-inativo { color: #555; } .estado-falha { color: #b3261e; } .estado-desconhecido { color: #8a5a00; }
+.desatualizado { border: 2px dashed #c77700 !important; }
+.tab-btn[aria-selected="true"] { background: #0b3c26; color: #fff; }
+pre.conf { background: #f8f9fa; border: 1px solid #ddd; padding: .75rem; font-size: .8rem; max-height: 360px; overflow: auto; }

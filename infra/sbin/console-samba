@@ -1,0 +1,483 @@
+#!/usr/bin/python3 -I
+"""Executor privilegiado do modulo Samba do console-n2 (instalado em /usr/local/sbin, root:root 0755).
+
+Chamado SOMENTE via `sudo -n` pela conta tecnica `consolexec` (ver /etc/sudoers.d/console-n2).
+Cada subcomando valida seus argumentos; nenhum valor e passado a um shell.
+Codigos de saida: 0 ok | 2 uso invalido | 3 recusado (nada mudou) | 4 falha (revertido quando possivel).
+
+Subcomandos:
+  coletar                                       estado em JSON (servico, testparm, sessoes, cotas, disco, logs)
+  instalado                                     sha256 do arquivo gerenciado instalado
+  aplicar <sha256>          (stdin: conf)       valida, instala, recarrega e verifica; restaura se falhar
+  usuario-criar <nome> <grupos|-> <soft_mb> <hard_mb>   (stdin: senha)
+  usuario-alterar <nome> <grupos|-> <soft_mb> <hard_mb> <habilitar|desabilitar>
+  usuario-senha <nome>      (stdin: senha)
+  usuario-remover <nome>
+  usuario-info <nome>
+  grupo-criar <smb-nome> | grupo-remover <smb-nome>
+  servico <start|stop|restart>
+"""
+import grp
+import hashlib
+import json
+import os
+import pwd
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+BASE = '/srv/arquivos'
+GER = '/etc/samba/console-shares.conf'
+ANT = GER + '.anterior'
+MAIN = '/etc/samba/smb.conf'
+INCLUDE = 'include = ' + GER
+GRUPO_BASE = 'smb-usuarios'
+MARCA = 'console-samba'
+TMP = '/run/console-samba'
+COTA_MAX_MB = 1536
+
+RE_USR = re.compile(r'^[a-z][a-z0-9_-]{2,30}$')
+RE_GRP = re.compile(r'^smb-[a-z0-9-]{2,28}$')
+RE_COMP = re.compile(r'^[a-z][a-z0-9_-]{1,30}$')
+RE_SHA = re.compile(r'^[0-9a-f]{64}$')
+RESERVADOS = {'global', 'homes', 'printers', 'print$', 'ipc$', 'netlogon', 'sysvol', 'compartilhado', 'compartilhamento'}
+PROIBIDOS = {'root', 'pedro', 'smbuser', 'ftpuser', 'suporte', 'console', 'consolexec', 'nobody', 'admin'}
+CHAVES = {'comment', 'path', 'browseable', 'read only', 'guest ok', 'valid users', 'write list', 'force group',
+          'create mask', 'force create mode', 'directory mask', 'force directory mode', 'smb encrypt', 'vfs objects',
+          'full_audit:prefix', 'full_audit:success', 'full_audit:failure', 'full_audit:facility', 'full_audit:priority'}
+VALORES_FIXOS = {'read only': {'yes'}, 'guest ok': {'no'}, 'force group': {GRUPO_BASE}, 'vfs objects': {'full_audit'},
+                 'browseable': {'yes', 'no'}, 'smb encrypt': {'off', 'desired', 'required'},
+                 'create mask': {'0660'}, 'force create mode': {'0660'}, 'directory mask': {'2770'},
+                 'force directory mode': {'2770'}}
+
+
+def sair(codigo, msg):
+    print(msg)
+    sys.exit(codigo)
+
+
+def run(cmd, entrada=None, timeout=30):
+    return subprocess.run(cmd, input=entrada, capture_output=True, text=True, timeout=timeout)
+
+
+def ler_stdin(limite):
+    dados = sys.stdin.read(limite + 1)
+    if len(dados) > limite:
+        sair(3, 'ERRO etapa=entrada tamanho acima do limite')
+    return dados
+
+
+def ler_senha():
+    senha = ler_stdin(200).split('\n')[0]
+    if not (8 <= len(senha) <= 64) or any(ord(c) < 32 or ord(c) == 127 for c in senha):
+        sair(3, 'ERRO senha fora da politica (8 a 64, sem caracteres de controle)')
+    return senha
+
+
+def sha_arquivo(caminho):
+    try:
+        with open(caminho, 'rb') as f:
+            return hashlib.sha256(f.read()).hexdigest()
+    except FileNotFoundError:
+        return ''
+
+
+def testparm_ok(arquivo):
+    r = run(['testparm', '-s', '--suppress-prompt', arquivo], timeout=30)
+    saida = r.stdout + r.stderr
+    erro = re.search(r'Unknown parameter|Ignoring unknown parameter|Error loading services|Unable to', saida)
+    return (r.returncode == 0 and 'Loaded services file OK' in saida and not erro), r
+
+
+def gerenciado(nome):
+    if not RE_USR.match(nome) or nome in PROIBIDOS:
+        sair(2, 'ERRO nome de usuario invalido')
+    try:
+        pw = pwd.getpwnam(nome)
+    except KeyError:
+        sair(3, 'ERRO usuario nao existe')
+    if pw.pw_gecos.split(',')[0] != MARCA:
+        sair(3, 'ERRO usuario nao e gerenciado pelo console')
+    return pw
+
+
+def parse_grupos(texto):
+    if texto == '-':
+        return []
+    grupos = sorted(set(texto.split(',')))
+    for g in grupos:
+        if not RE_GRP.match(g):
+            sair(2, f'ERRO grupo invalido: {g}')
+        try:
+            grp.getgrnam(g)
+        except KeyError:
+            sair(3, f'ERRO grupo nao existe: {g}')
+    return grupos
+
+
+def parse_cota(soft, hard):
+    try:
+        s, h = int(soft), int(hard)
+    except ValueError:
+        sair(2, 'ERRO cota invalida')
+    if not (1 <= s <= h <= COTA_MAX_MB):
+        sair(3, f'ERRO cota fora da faixa (1 <= flexivel <= rigida <= {COTA_MAX_MB} MiB)')
+    return s, h
+
+
+def aplicar_cota(nome, soft_mb, hard_mb):
+    r = run(['setquota', '-u', nome, str(soft_mb * 1024), str(hard_mb * 1024), '0', '0', BASE])
+    if r.returncode != 0:
+        raise RuntimeError('setquota: ' + (r.stderr or r.stdout).strip()[-200:])
+
+
+# ------------------------------------------------------------------ politica da configuracao gerenciada
+
+def politica(conf):
+    erros, secao, vistos, chaves_secao = [], None, set(), {}
+    for n, linha in enumerate(conf.splitlines(), 1):
+        s = linha.strip()
+        if not s or s.startswith('#') or s.startswith(';'):
+            continue
+        m = re.fullmatch(r'\[([^\]]+)\]', s)
+        if m:
+            secao = m.group(1)
+            if not RE_COMP.match(secao) or secao in RESERVADOS:
+                erros.append(f'linha {n}: secao proibida [{secao}]')
+            if secao in vistos:
+                erros.append(f'linha {n}: secao duplicada [{secao}]')
+            vistos.add(secao)
+            chaves_secao[secao] = set()
+            continue
+        if secao is None:
+            erros.append(f'linha {n}: parametro fora de secao')
+            continue
+        if '=' not in s:
+            erros.append(f'linha {n}: linha invalida')
+            continue
+        k, v = (x.strip() for x in s.split('=', 1))
+        k = k.lower()
+        if k not in CHAVES:
+            erros.append(f'linha {n}: parametro nao permitido ({k})')
+            continue
+        chaves_secao[secao].add(k)
+        if k in VALORES_FIXOS and v not in VALORES_FIXOS[k]:
+            erros.append(f'linha {n}: valor nao permitido para {k}')
+        if k == 'path' and v != f'{BASE}/{secao}':
+            erros.append(f'linha {n}: caminho fora de {BASE}/<compartilhamento>')
+        if '%' in v and k != 'full_audit:prefix':
+            erros.append(f'linha {n}: substituicao % nao permitida em {k}')
+        if k in ('valid users', 'write list'):
+            for p in v.split():
+                if not (RE_GRP.match(p[1:]) if p.startswith('@') else (RE_USR.match(p) and p not in PROIBIDOS)):
+                    erros.append(f'linha {n}: principal invalido {p!r}')
+        if k == 'comment' and not re.fullmatch(r'[\w .,()/:-]{0,80}', v):
+            erros.append(f'linha {n}: comentario invalido')
+    for sec, ks in chaves_secao.items():
+        for obrig in ('path', 'valid users', 'read only', 'guest ok'):
+            if obrig not in ks:
+                erros.append(f'[{sec}]: falta {obrig}')
+    return erros
+
+
+def recarregar_e_verificar(ativo_antes):
+    ok, r = testparm_ok(MAIN)
+    if not ok:
+        return False, 'testparm da configuracao completa falhou: ' + (r.stderr.strip()[-200:])
+    if ativo_antes:
+        r = run(['smbcontrol', 'smbd', 'reload-config'])
+        time.sleep(1)
+        estado = run(['systemctl', 'is-active', 'smbd']).stdout.strip()
+        if r.returncode != 0 or estado != 'active':
+            return False, f'smbd apos recarga: {estado} {r.stderr.strip()[-120:]}'
+    return True, ''
+
+
+def cmd_aplicar(args):
+    if len(args) != 1 or not RE_SHA.match(args[0]):
+        sair(2, 'ERRO uso: aplicar <sha256>')
+    sha = args[0]
+    conf = ler_stdin(65536)
+    if hashlib.sha256(conf.encode('utf-8')).hexdigest() != sha:
+        sair(3, 'ERRO etapa=integridade sha256 do conteudo nao confere')
+    erros = politica(conf)
+    if erros:
+        sair(3, 'ERRO etapa=politica ' + '; '.join(erros[:6]))
+    with open(MAIN) as f:
+        principal = f.read()
+    if not any(l.strip() == INCLUDE for l in principal.splitlines()):
+        sair(3, f'ERRO etapa=politica linha "{INCLUDE}" ausente em {MAIN} (rode o setup)')
+    os.makedirs(TMP, mode=0o700, exist_ok=True)
+    nova = os.path.join(TMP, 'shares.nova')
+    teste = os.path.join(TMP, 'smb.teste')
+    with open(nova, 'w') as f:
+        f.write(conf)
+    with open(teste, 'w') as f:
+        f.write('\n'.join(('include = ' + nova) if l.strip() == INCLUDE else l for l in principal.splitlines()) + '\n')
+    ok, r = testparm_ok(teste)
+    if not ok:
+        detalhe = ' | '.join(l for l in (r.stderr + r.stdout).splitlines()
+                             if re.search(r'(?i)unknown|error|invalid|unable|warning', l))[-300:]
+        sair(3, f'ERRO etapa=validacao testparm recusou: {detalhe or "sem detalhe"}')
+    gid = grp.getgrnam(GRUPO_BASE).gr_gid
+    secoes = re.findall(r'^\[([^\]]+)\]', conf, re.M)
+    for s in secoes:
+        pasta = os.path.join(BASE, s)
+        os.makedirs(pasta, exist_ok=True)
+        os.chown(pasta, 0, gid)
+        os.chmod(pasta, 0o2770)
+    ativo_antes = run(['systemctl', 'is-active', 'smbd']).stdout.strip() == 'active'
+    if os.path.exists(GER):
+        shutil.copy2(GER, ANT)
+    tmp = GER + '.tmp'
+    with open(tmp, 'w') as f:
+        f.write(conf)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, GER)
+    ok, motivo = recarregar_e_verificar(ativo_antes)
+    if not ok:
+        if os.path.exists(ANT):
+            shutil.copy2(ANT, GER)
+        recarregar_e_verificar(ativo_antes)
+        sair(4, f'ERRO etapa=aplicacao {motivo} (versao anterior restaurada)')
+    print(f'OK sha256={sha} secoes={len(secoes)} smbd={"recarregado" if ativo_antes else "parado (vale ao iniciar)"}')
+
+
+# ------------------------------------------------------------------ usuarios e grupos
+
+def cmd_usuario_criar(args):
+    if len(args) != 4:
+        sair(2, 'ERRO uso: usuario-criar <nome> <grupos|-> <soft_mb> <hard_mb>')
+    nome, grupos, (soft, hard) = args[0], parse_grupos(args[1]), parse_cota(args[2], args[3])
+    if not RE_USR.match(nome) or nome in PROIBIDOS:
+        sair(3, 'ERRO nome de usuario invalido ou reservado')
+    try:
+        pwd.getpwnam(nome)
+        sair(3, 'ERRO ja existe uma conta com esse nome no sistema')
+    except KeyError:
+        pass
+    senha = ler_senha()
+    cmd = ['useradd', '-M', '-N', '-g', GRUPO_BASE, '-d', '/nonexistent', '-s', '/usr/sbin/nologin', '-c', MARCA]
+    if grupos:
+        cmd += ['-G', ','.join(grupos)]
+    r = run(cmd + [nome])
+    if r.returncode != 0:
+        sair(4, 'ERRO useradd: ' + r.stderr.strip()[-200:])
+    r = run(['smbpasswd', '-a', '-s', nome], entrada=f'{senha}\n{senha}\n')
+    if r.returncode != 0:
+        run(['userdel', nome])
+        sair(4, 'ERRO smbpasswd (conta desfeita): ' + r.stderr.strip()[-200:])
+    try:
+        aplicar_cota(nome, soft, hard)
+    except RuntimeError as e:
+        run(['smbpasswd', '-x', nome])
+        run(['userdel', nome])
+        sair(4, f'ERRO {e} (conta desfeita)')
+    print(f'OK usuario={nome} grupos={",".join(grupos) or "-"} cota={soft}/{hard}MiB')
+
+
+def cmd_usuario_alterar(args):
+    if len(args) != 5 or args[4] not in ('habilitar', 'desabilitar'):
+        sair(2, 'ERRO uso: usuario-alterar <nome> <grupos|-> <soft_mb> <hard_mb> <habilitar|desabilitar>')
+    gerenciado(args[0])
+    nome, grupos, (soft, hard) = args[0], parse_grupos(args[1]), parse_cota(args[2], args[3])
+    r = run(['usermod', '-G', ','.join(grupos), nome])
+    if r.returncode != 0:
+        sair(4, 'ERRO usermod: ' + r.stderr.strip()[-200:])
+    r = run(['smbpasswd', '-e' if args[4] == 'habilitar' else '-d', nome])
+    if r.returncode != 0:
+        sair(4, 'ERRO smbpasswd: ' + r.stderr.strip()[-200:])
+    try:
+        aplicar_cota(nome, soft, hard)
+    except RuntimeError as e:
+        sair(4, f'ERRO {e}')
+    print(f'OK usuario={nome} {args[4]} grupos={",".join(grupos) or "-"} cota={soft}/{hard}MiB')
+
+
+def cmd_usuario_senha(args):
+    if len(args) != 1:
+        sair(2, 'ERRO uso: usuario-senha <nome>')
+    gerenciado(args[0])
+    senha = ler_senha()
+    r = run(['smbpasswd', '-s', args[0]], entrada=f'{senha}\n{senha}\n')
+    if r.returncode != 0:
+        sair(4, 'ERRO smbpasswd: ' + r.stderr.strip()[-200:])
+    print(f'OK senha redefinida para {args[0]}')
+
+
+def cmd_usuario_remover(args):
+    if len(args) != 1:
+        sair(2, 'ERRO uso: usuario-remover <nome>')
+    gerenciado(args[0])
+    nome = args[0]
+    run(['setquota', '-u', nome, '0', '0', '0', '0', BASE])
+    run(['smbpasswd', '-x', nome])
+    r = run(['userdel', nome])
+    if r.returncode != 0:
+        sair(4, 'ERRO userdel: ' + r.stderr.strip()[-200:])
+    print(f'OK usuario {nome} removido (arquivos mantidos em {BASE})')
+
+
+def info_usuario(nome):
+    try:
+        pw = pwd.getpwnam(nome)
+    except KeyError:
+        return {'existe': False}
+    grupos = sorted(g.gr_name for g in grp.getgrall() if nome in g.gr_mem and RE_GRP.match(g.gr_name))
+    r = run(['pdbedit', '-v', '-u', nome])
+    flags = re.search(r'Account Flags:\s*\[([^\]]*)\]', r.stdout)
+    habilitado = bool(flags) and 'D' not in flags.group(1)
+    q = run(['quota', '-w', '-p', '-u', nome])
+    soft = hard = None
+    for linha in q.stdout.splitlines():
+        partes = linha.split()
+        if partes and partes[0].startswith('/') and len(partes) >= 4:
+            soft, hard = int(partes[2]) // 1024, int(partes[3]) // 1024
+    return {'existe': True, 'gerenciado': pw.pw_gecos.split(',')[0] == MARCA, 'grupos': grupos,
+            'habilitado': habilitado, 'cota_soft_mb': soft, 'cota_hard_mb': hard}
+
+
+def cmd_usuario_info(args):
+    if len(args) != 1 or not RE_USR.match(args[0]):
+        sair(2, 'ERRO uso: usuario-info <nome>')
+    print(json.dumps(info_usuario(args[0])))
+
+
+def cmd_grupo_criar(args):
+    if len(args) != 1 or not RE_GRP.match(args[0]) or args[0] == GRUPO_BASE:
+        sair(2, 'ERRO nome de grupo invalido')
+    r = run(['groupadd', args[0]])
+    if r.returncode != 0:
+        sair(4, 'ERRO groupadd: ' + r.stderr.strip()[-200:])
+    print(f'OK grupo {args[0]} criado')
+
+
+def cmd_grupo_remover(args):
+    if len(args) != 1 or not RE_GRP.match(args[0]) or args[0] == GRUPO_BASE:
+        sair(2, 'ERRO nome de grupo invalido')
+    try:
+        g = grp.getgrnam(args[0])
+    except KeyError:
+        sair(3, 'ERRO grupo nao existe')
+    if g.gr_mem:
+        sair(3, 'ERRO grupo ainda tem membros')
+    r = run(['groupdel', args[0]])
+    if r.returncode != 0:
+        sair(4, 'ERRO groupdel: ' + r.stderr.strip()[-200:])
+    print(f'OK grupo {args[0]} removido')
+
+
+def cmd_servico(args):
+    if len(args) != 1 or args[0] not in ('start', 'stop', 'restart'):
+        sair(2, 'ERRO uso: servico <start|stop|restart>')
+    r = run(['systemctl', args[0], 'smbd', 'nmbd'], timeout=50)
+    estado = run(['systemctl', 'is-active', 'smbd']).stdout.strip()
+    if r.returncode != 0:
+        sair(4, f'ERRO systemctl {args[0]}: {r.stderr.strip()[-200:]} (smbd={estado})')
+    print(f'OK smbd={estado}')
+
+
+# ------------------------------------------------------------------ coleta
+
+def sessoes():
+    r = run(['smbstatus', '--json'], timeout=15)
+    if r.returncode != 0:
+        return [], [], 'smbstatus falhou'
+    try:
+        j = json.loads(r.stdout)
+    except ValueError:
+        return [], [], 'smbstatus sem JSON'
+    ses = [{'usuario': s.get('username'), 'grupo': s.get('groupname'), 'maquina': s.get('remote_machine'),
+            'dialeto': s.get('session_dialect'), 'cifra': (s.get('encryption') or {}).get('cipher', ''),
+            'assinatura': (s.get('signing') or {}).get('cipher', '')} for s in (j.get('sessions') or {}).values()]
+    con = [{'compartilhamento': c.get('service'), 'maquina': c.get('machine'), 'desde': c.get('connected_at'),
+            'cifra': (c.get('encryption') or {}).get('cipher', '')} for c in (j.get('tcons') or {}).values()]
+    return ses, con, None
+
+
+def cotas():
+    r = run(['repquota', '-u', '-p', BASE], timeout=15)
+    saida = []
+    for linha in r.stdout.splitlines():
+        p = linha.split()
+        if len(p) < 6 or not re.fullmatch(r'[-+]{2}', p[1]):
+            continue
+        try:
+            pw = pwd.getpwnam(p[0])
+        except KeyError:
+            continue
+        if pw.pw_gecos.split(',')[0] != MARCA:
+            continue
+        usado, soft, hard = int(p[2]), int(p[3]), int(p[4])
+        saida.append({'usuario': p[0], 'usado_kb': usado, 'soft_kb': soft, 'hard_kb': hard,
+                      'estourou': p[1][0] == '+', 'arquivos': int(p[6]) if len(p) > 6 else None})
+    return saida
+
+
+def disco():
+    try:
+        st = os.statvfs(BASE)
+    except OSError:
+        return None
+    opcoes = run(['findmnt', '-no', 'OPTIONS', BASE]).stdout.strip()
+    total = st.f_blocks * st.f_frsize // 2**20
+    livre = st.f_bavail * st.f_frsize // 2**20
+    return {'total_mb': total, 'usado_mb': total - livre, 'livre_mb': livre, 'opcoes': opcoes,
+            'cotas_ativas': 'usrquota' in opcoes}
+
+
+def logs(n=200):
+    linhas = []
+    for args in (['-u', 'smbd', '-u', 'nmbd'], ['-t', 'smbd_audit']):
+        r = run(['journalctl', '--no-pager', '-o', 'short-iso', '-n', str(n), *args], timeout=15)
+        linhas += [l for l in r.stdout.splitlines() if l and not l.startswith('--')]
+    try:
+        with open('/var/log/samba/log.smbd', errors='replace') as f:
+            cauda = f.readlines()[-120:]
+        for l in cauda:
+            l = l.rstrip()
+            if l:
+                linhas.append(('[log.smbd] ' + l) if not l.startswith('[') else '[log.smbd] ' + l)
+    except OSError:
+        pass
+    datadas = sorted(l for l in linhas if not l.startswith('[log.smbd]'))
+    return datadas[-n:] + [l for l in linhas if l.startswith('[log.smbd]')][-60:]
+
+
+def cmd_coletar(_args):
+    d = {'coletado_em': time.time()}
+    for u in ('smbd', 'nmbd'):
+        d[u] = run(['systemctl', 'is-active', u]).stdout.strip() or 'unknown'
+    d['porta445'] = bool(run(['ss', '-Htln', 'sport = :445']).stdout.strip())
+    d['versao'] = run(['smbd', '-V']).stdout.strip()
+    d['instalado_sha'] = sha_arquivo(GER)
+    ok, r = testparm_ok(MAIN)
+    d['testparm_ok'] = ok
+    d['secoes'] = re.findall(r'^\[([^\]]+)\]', r.stdout, re.M)
+    d['sessoes'], d['conexoes'], d['erro_sessoes'] = sessoes()
+    d['cotas'] = cotas()
+    d['disco'] = disco()
+    d['logs'] = logs()
+    print(json.dumps(d, ensure_ascii=False))
+
+
+def cmd_instalado(_args):
+    print(sha_arquivo(GER))
+
+
+COMANDOS = {
+    'coletar': cmd_coletar, 'instalado': cmd_instalado, 'aplicar': cmd_aplicar,
+    'usuario-criar': cmd_usuario_criar, 'usuario-alterar': cmd_usuario_alterar, 'usuario-senha': cmd_usuario_senha,
+    'usuario-remover': cmd_usuario_remover, 'usuario-info': cmd_usuario_info,
+    'grupo-criar': cmd_grupo_criar, 'grupo-remover': cmd_grupo_remover, 'servico': cmd_servico,
+}
+
+if __name__ == '__main__':
+    if os.geteuid() != 0:
+        sair(2, 'ERRO execute via sudo')
+    if len(sys.argv) < 2 or sys.argv[1] not in COMANDOS:
+        sair(2, 'ERRO subcomando invalido. Use: ' + ', '.join(sorted(COMANDOS)))
+    os.umask(0o022)
+    COMANDOS[sys.argv[1]](sys.argv[2:])

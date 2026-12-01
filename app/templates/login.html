@@ -2,36 +2,31 @@
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
-    <title>Console Integrado - IFCE Redes II</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Entrar - Console Integrado N2</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap.min.css') }}">
     <style>
-        body { background-color: #1a1e21; color: #f8f9fa; display: flex; align-items: center; justify-content: center; height: 100vh; }
-        .login-card { background: #2b3035; padding: 2rem; border-radius: 10px; width: 350px; box-shadow: 0 4px 15px rgba(0,0,0,0.5); }
+        body { background-color: #1a1e21; color: #f8f9fa; display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+        .login-card { background: #2b3035; padding: 2rem; border-radius: 10px; width: 360px; }
     </style>
 </head>
 <body>
-    <div class="login-card">
-        <h4 class="text-center mb-3">IFCE Console N2</h4>
-        {% with messages = get_flashed_messages() %}
-            {% if messages %}
-                <div class="alert alert-danger py-1">{{ messages[0] }}</div>
-            {% endif %}
-        {% endwith %}
-        <form method="POST">
-            <div class="mb-3">
-                <label>Utilizador</label>
-                <input type="text" name="username" class="form-control" required>
-            </div>
-            <div class="mb-3">
-                <label>Palavra-passe</label>
-                <input type="password" name="password" class="form-control" required>
-            </div>
-            <button type="submit" class="btn btn-primary w-100">Entrar</button>
-        </form>
-        <div class="mt-3 text-muted small text-center">
-            Perfis disponíveis:<br>
-            admin / operador / leitor
+<main class="login-card">
+    <h1 class="h4 text-center mb-3">IFCE Console N2</h1>
+    {% if erro %}<div class="alert alert-danger py-2" role="alert">{{ erro }}</div>{% endif %}
+    <form method="post" action="{{ url_for('auth.login') }}" autocomplete="on">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        <div class="mb-3">
+            <label for="username" class="form-label">Usuário</label>
+            <input type="text" id="username" name="username" class="form-control" required autofocus autocomplete="username">
         </div>
-    </div>
+        <div class="mb-3">
+            <label for="password" class="form-label">Senha</label>
+            <input type="password" id="password" name="password" class="form-control" required autocomplete="current-password">
+        </div>
+        <button type="submit" class="btn btn-primary w-100">Entrar</button>
+    </form>
+    <p class="mt-3 mb-0 small text-white-50 text-center">Acesso restrito. Tentativas são registradas.</p>
+</main>
 </body>
 </html>

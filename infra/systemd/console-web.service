@@ -1,0 +1,28 @@
+[Unit]
+Description=Console Integrado N2 - web (HTTPS, Gunicorn)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=console
+Group=console
+UMask=0007
+EnvironmentFile=/etc/console-n2/console.env
+WorkingDirectory=/opt/console-n2
+ExecStart=/opt/console-n2/venv/bin/gunicorn --workers 2 --threads 4 --timeout 60 \
+    --bind 0.0.0.0:8443 \
+    --certfile /etc/console-n2/tls/console.crt --keyfile /etc/console-n2/tls/console.key \
+    --access-logfile - --error-logfile - wsgi:app
+Restart=on-failure
+RestartSec=3
+# Endurecimento: o web nao tem sudo nem pode ganhar privilegios
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/console-n2
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+
+[Install]
+WantedBy=multi-user.target
