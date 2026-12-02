@@ -1,0 +1,221 @@
+#!/usr/bin/python3 -I
+"""Executor privilegiado do modulo DHCP (Kea DHCPv4) do console-n2. root:root 0755, via sudo por `consolexec`.
+
+  coletar                        estado em JSON (servico, socket 67, concessoes reais, validacao, logs)
+  instalado                      sha256 do kea-dhcp4.conf instalado
+  aplicar <sha256> (stdin JSON)  politica + kea-dhcp4 -t (como usuario do Kea, exigencia do AppArmor), instala,
+                                 reinicia, confirma servico ativo e socket na enp0s8; restaura a anterior se falhar
+  servico <start|stop|restart>
+Codigos: 0 ok | 2 uso | 3 recusado (nada mudou) | 4 falha (anterior restaurada)
+"""
+import csv
+import hashlib
+import ipaddress
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+CONF = '/etc/kea/kea-dhcp4.conf'
+NOVA = '/etc/kea/kea-dhcp4.conf.nova'      # dentro de /etc/kea: o AppArmor do Kea so le arquivos dali
+ANT = '/etc/kea/kea-dhcp4.conf.anterior'
+UNIDADE = 'kea-dhcp4-server'
+INTERFACE = 'enp0s8'
+REDE = ipaddress.IPv4Network('192.168.100.0/24')
+FAIXA = ('192.168.100.100', '192.168.100.150')
+CONCESSOES = '/var/lib/kea/kea-leases4.csv'
+
+
+def sair(c, m):
+    print(m)
+    sys.exit(c)
+
+
+def run(cmd, entrada=None, timeout=30):
+    return subprocess.run(cmd, input=entrada, capture_output=True, text=True, timeout=timeout)
+
+
+def usuario_kea():
+    import pwd
+    return pwd.getpwuid(os.stat('/var/lib/kea').st_uid).pw_name
+
+
+def sha_arquivo(p):
+    try:
+        return hashlib.sha256(open(p, 'rb').read()).hexdigest()
+    except FileNotFoundError:
+        return ''
+
+
+def politica(conf):
+    erros = []
+    d = conf.get('Dhcp4') if isinstance(conf, dict) else None
+    if not isinstance(d, dict) or set(conf) != {'Dhcp4'}:
+        return ['estrutura invalida (esperado somente Dhcp4)']
+    permitidas = {'interfaces-config', 'lease-database', 'authoritative', 'valid-lifetime', 'renew-timer',
+                  'rebind-timer', 'option-data', 'subnet4', 'loggers'}
+    extras = set(d) - permitidas
+    if extras:
+        erros.append(f'chaves nao permitidas: {sorted(extras)}')
+    if d.get('interfaces-config') != {'interfaces': [INTERFACE]}:
+        erros.append(f'deve escutar somente em {INTERFACE}')
+    ld = d.get('lease-database', {})
+    if ld.get('type') != 'memfile' or ld.get('name') != CONCESSOES:
+        erros.append('base de concessoes deve ser o memfile padrao')
+    for o in d.get('option-data', []):
+        if o.get('name') in ('routers', 'tftp-server-name', 'boot-file-name') or o.get('code') in (3, 66, 67):
+            erros.append(f"opcao nao permitida: {o.get('name') or o.get('code')}")
+    subs = d.get('subnet4', [])
+    if len(subs) != 1 or subs[0].get('subnet') != str(REDE):
+        erros.append('deve haver exatamente a sub-rede 192.168.100.0/24')
+    else:
+        s = subs[0]
+        if [p.get('pool') for p in s.get('pools', [])] != [f'{FAIXA[0]} - {FAIXA[1]}']:
+            erros.append('faixa dinamica diferente da aprovada')
+        if set(s) - {'id', 'subnet', 'pools', 'reservations'}:
+            erros.append('parametros extras na sub-rede')
+        ips = set()
+        for r in s.get('reservations', []):
+            if set(r) - {'hw-address', 'ip-address', 'hostname'}:
+                erros.append('campos extras em reserva')
+                continue
+            ip = ipaddress.IPv4Address(r.get('ip-address', '0.0.0.0'))
+            if ip not in REDE or str(ip) == '192.168.100.10' or ipaddress.IPv4Address(FAIXA[0]) <= ip <= ipaddress.IPv4Address(FAIXA[1]):
+                erros.append(f'reserva com IP proibido: {ip}')
+            if not re.fullmatch(r'([0-9a-f]{2}:){5}[0-9a-f]{2}', r.get('hw-address', '')):
+                erros.append('MAC invalido em reserva')
+            if str(ip) in ips:
+                erros.append(f'IP reservado em duplicidade: {ip}')
+            ips.add(str(ip))
+    return erros
+
+
+def validar_como_kea(arquivo):
+    r = run(['runuser', '-u', usuario_kea(), '--', 'kea-dhcp4', '-t', arquivo], timeout=30)
+    return r.returncode == 0, (r.stdout + r.stderr).strip()
+
+
+def ativo_e_escutando():
+    """Confirma o servico ativo por alguns segundos (falha de configuracao derruba o processo logo apos subir)."""
+    estavel = 0
+    for _ in range(16):
+        time.sleep(0.5)
+        estavel = estavel + 1 if run(['systemctl', 'is-active', UNIDADE]).stdout.strip() == 'active' else 0
+        if estavel >= 4:
+            return True, ''
+    estado = run(['systemctl', 'is-active', UNIDADE]).stdout.strip()
+    return False, f'{UNIDADE}={estado} apos reinicio'
+
+
+def cmd_aplicar(args):
+    if len(args) != 1 or not re.fullmatch(r'[0-9a-f]{64}', args[0]):
+        sair(2, 'ERRO uso: aplicar <sha256>')
+    texto = sys.stdin.read(100001)
+    if len(texto) > 100000:
+        sair(3, 'ERRO etapa=entrada tamanho acima do limite')
+    if hashlib.sha256(texto.encode()).hexdigest() != args[0]:
+        sair(3, 'ERRO etapa=integridade sha256 nao confere')
+    try:
+        conf = json.loads(texto)
+    except ValueError:
+        sair(3, 'ERRO etapa=entrada JSON invalido')
+    erros = politica(conf)
+    if erros:
+        sair(3, 'ERRO etapa=politica ' + '; '.join(erros[:5]))
+    grupo = usuario_kea()
+    with open(NOVA, 'w') as f:
+        f.write(texto)
+    shutil.chown(NOVA, 'root', grupo)
+    os.chmod(NOVA, 0o640)
+    ok, saida = validar_como_kea(NOVA)
+    if not ok:
+        os.remove(NOVA)
+        sair(3, 'ERRO etapa=validacao kea-dhcp4 -t: ' + saida[-300:])
+    if os.path.exists(CONF):
+        shutil.copy2(CONF, ANT)
+    os.replace(NOVA, CONF)
+    r = run(['systemctl', 'restart', UNIDADE], timeout=40)
+    ok, motivo = ativo_e_escutando() if r.returncode == 0 else (False, r.stderr.strip()[-200:])
+    if not ok:
+        if os.path.exists(ANT):
+            shutil.copy2(ANT, CONF)
+        run(['systemctl', 'restart', UNIDADE], timeout=40)
+        sair(4, f'ERRO etapa=ativacao {motivo} (configuracao anterior restaurada)')
+    print(f'OK sha256={args[0]} interface={INTERFACE} {UNIDADE}=active')
+
+
+def cmd_servico(args):
+    if len(args) != 1 or args[0] not in ('start', 'stop', 'restart'):
+        sair(2, 'ERRO uso: servico <start|stop|restart>')
+    if args[0] != 'stop':
+        ok, saida = validar_como_kea(CONF)
+        if not ok:
+            sair(3, 'ERRO configuracao invalida, servico nao iniciado: ' + saida[-200:])
+    r = run(['systemctl', args[0], UNIDADE], timeout=50)
+    estado = run(['systemctl', 'is-active', UNIDADE]).stdout.strip()
+    if r.returncode != 0:
+        sair(4, f'ERRO systemctl {args[0]}: {r.stderr.strip()[-200:]} ({UNIDADE}={estado})')
+    print(f'OK {UNIDADE}={estado}')
+
+
+def concessoes():
+    """Ultimo estado de cada endereco no memfile (o arquivo acumula registros; o mais recente vale)."""
+    arquivos = [p for p in (CONCESSOES + '.2', CONCESSOES + '.1', CONCESSOES) if os.path.exists(p)]
+    ultimo = {}
+    for p in arquivos:
+        with open(p, newline='') as f:
+            for row in csv.DictReader(f):
+                if row.get('address'):
+                    ultimo[row['address']] = row
+    agora = time.time()
+    saida = []
+    for ip, row in ultimo.items():
+        try:
+            expira = int(row.get('expire') or 0)
+            estado = int(row.get('state') or 0)
+        except ValueError:
+            continue
+        ativa = estado == 0 and expira > agora and int(row.get('valid_lifetime') or 0) > 0
+        saida.append({'ip': ip, 'mac': (row.get('hwaddr') or '').lower(), 'hostname': row.get('hostname') or '',
+                      'validade_s': int(row.get('valid_lifetime') or 0), 'expira': expira,
+                      'restante_s': max(0, int(expira - agora)), 'ativa': ativa,
+                      'estado': {0: 'concedida', 1: 'recusada (declined)', 2: 'expirada-reclamada'}.get(estado, str(estado))})
+    return sorted(saida, key=lambda c: ipaddress.IPv4Address(c['ip']))
+
+
+def cmd_coletar(_):
+    d = {'kea': run(['systemctl', 'is-active', UNIDADE]).stdout.strip() or 'unknown'}
+    ss = run(['ss', '-Hlunp', 'sport = :67']).stdout
+    d['socket67'] = sorted({l.split()[3] for l in ss.splitlines() if len(l.split()) > 3})
+    d['instalado_sha'] = sha_arquivo(CONF)
+    ok, saida = validar_como_kea(CONF) if os.path.exists(CONF) else (False, 'arquivo ausente')
+    d['validacao_ok'] = ok
+    d['validacao'] = saida.splitlines()[-1] if saida else ''
+    try:
+        cfg = json.load(open(CONF))['Dhcp4']
+        d['interfaces'] = cfg.get('interfaces-config', {}).get('interfaces', [])
+    except (OSError, ValueError, KeyError):
+        d['interfaces'] = []
+    d['versao'] = run(['kea-dhcp4', '-v']).stdout.strip()
+    d['concessoes'] = concessoes()
+    lg = run(['journalctl', '-u', UNIDADE, '--no-pager', '-o', 'short-iso', '-n', '250'], timeout=15)
+    d['logs'] = [l for l in lg.stdout.splitlines() if l and not l.startswith('--')]
+    print(json.dumps(d, ensure_ascii=False))
+
+
+def cmd_instalado(_):
+    print(sha_arquivo(CONF))
+
+
+COMANDOS = {'coletar': cmd_coletar, 'instalado': cmd_instalado, 'aplicar': cmd_aplicar, 'servico': cmd_servico}
+
+if __name__ == '__main__':
+    if os.geteuid() != 0:
+        sair(2, 'ERRO execute via sudo')
+    if len(sys.argv) < 2 or sys.argv[1] not in COMANDOS:
+        sair(2, 'ERRO subcomando invalido: ' + ', '.join(sorted(COMANDOS)))
+    os.umask(0o022)
+    COMANDOS[sys.argv[1]](sys.argv[2:])

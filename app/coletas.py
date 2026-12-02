@@ -18,6 +18,7 @@ SERVICOS_BASE = [
     {'nome': 'OpenSSH • SSH', 'unidade': 'ssh', 'porta': 22},
     {'nome': 'Samba • SMB', 'unidade': 'smbd', 'porta': 445},
     {'nome': 'BIND 9 • DNS', 'unidade': 'named', 'porta': 53},
+    {'nome': 'Kea • DHCPv4', 'unidade': 'kea-dhcp4-server', 'porta': 67},
 ]
 ESTADOS = {'active': 'ativo', 'inactive': 'inativo', 'failed': 'falha', 'activating': 'iniciando',
            'deactivating': 'parando', 'reloading': 'recarregando'}
@@ -91,3 +92,17 @@ def coletar_dns(con):
         else:
             gravar(con, 'dns', {}, 'console-dns coletar', erro=f'{type(e).__name__}: {e}'[:300])
             con.execute('UPDATE coleta SET coletado_em = 0 WHERE recurso = ?', ('dns',))
+
+
+def coletar_dhcp(con):
+    try:
+        rc, out, err = remoto.executar('dhcp', ['coletar'], timeout=25)
+        if rc != 0:
+            raise RuntimeError(remoto.resumo(out + err, 200))
+        gravar(con, 'dhcp', json.loads(out), 'console-dhcp coletar (systemctl, ss, kea-dhcp4 -t, memfile de concessões, journal)')
+    except Exception as e:
+        if con.execute('SELECT 1 FROM coleta WHERE recurso = ?', ('dhcp',)).fetchone():
+            con.execute('UPDATE coleta SET erro = ? WHERE recurso = ?', (f'{type(e).__name__}: {e}'[:300], 'dhcp'))
+        else:
+            gravar(con, 'dhcp', {}, 'console-dhcp coletar', erro=f'{type(e).__name__}: {e}'[:300])
+            con.execute('UPDATE coleta SET coletado_em = 0 WHERE recurso = ?', ('dhcp',))

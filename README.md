@@ -1,10 +1,10 @@
 # Console Integrado N2 (IFCE Acopiara, Redes de Computadores II)
 
 Console web para operar os serviços do servidor Debian do laboratório: Apache, FTP (vsftpd), e-mail
-(Postfix/Dovecot), SSH, **DNS interno (BIND 9)** e o **serviço exclusivo: arquivos em rede com Samba (opção 9)**.
-Os módulos de DHCP e laboratório virtual estão em desenvolvimento.
+(Postfix/Dovecot), SSH, **DNS interno (BIND 9)**, **DHCP (Kea)** e o **serviço exclusivo: arquivos em rede com Samba (opção 9)**.
+O laboratório virtual está em desenvolvimento.
 
-Responsável: Pedro Lucas. Versão: 3.1.0. Situação: em desenvolvimento (ver "Limitações").
+Responsável: Pedro Lucas. Versão: 3.2.0. Situação: em desenvolvimento (ver "Limitações").
 
 ## Arquitetura resumida
 
@@ -44,6 +44,6 @@ python3 -m pytest -q tests
 
 ## Limitações conhecidas
 
-- DHCP e laboratório virtual: ainda não implementados nesta versão.
+- Laboratório virtual: ainda não implementado nesta versão.
 - O certificado é autoassinado e o navegador exibe um aviso.
 - Ao remover um usuário Samba, os arquivos dele continuam no disco (retenção) e ficam sem dono nomeado.

@@ -8,6 +8,7 @@ SCRIPTS = {
     'samba': '/usr/local/sbin/console-samba',
     'sistema': '/usr/local/sbin/console-sistema',
     'dns': '/usr/local/sbin/console-dns',
+    'dhcp': '/usr/local/sbin/console-dhcp',
 }
 
 

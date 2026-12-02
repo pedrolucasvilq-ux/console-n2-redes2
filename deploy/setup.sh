@@ -21,7 +21,7 @@ grep -q 'ID=debian' /etc/os-release || { echo "Este script e para o Debian."; ex
 passo "1/10 Pacotes do sistema"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq python3-venv quota samba smbclient openssl sudo bind9 bind9-dnsutils >/dev/null
+apt-get install -y -qq python3-venv quota samba smbclient openssl sudo bind9 bind9-dnsutils kea-dhcp4-server tcpdump >/dev/null
 echo "ok"
 
 passo "2/10 Contas tecnicas (console = web sem sudo; consolexec = worker com sudo restrito)"
@@ -82,6 +82,7 @@ passo "6/10 Executores privilegiados e sudoers"
 install -o root -g root -m 0755 "$ORIGEM/infra/sbin/console-samba" /usr/local/sbin/console-samba
 install -o root -g root -m 0755 "$ORIGEM/infra/sbin/console-sistema" /usr/local/sbin/console-sistema
 install -o root -g root -m 0755 "$ORIGEM/infra/sbin/console-dns" /usr/local/sbin/console-dns
+install -o root -g root -m 0755 "$ORIGEM/infra/sbin/console-dhcp" /usr/local/sbin/console-dhcp
 install -o root -g root -m 0440 "$ORIGEM/infra/sudoers/console-n2" /etc/sudoers.d/console-n2.novo
 if visudo -cf /etc/sudoers.d/console-n2.novo; then mv /etc/sudoers.d/console-n2.novo /etc/sudoers.d/console-n2
 else rm -f /etc/sudoers.d/console-n2.novo; echo "sudoers invalido; abortando"; exit 1; fi
@@ -148,6 +149,16 @@ systemctl enable --now named >/dev/null 2>&1 || true
 systemctl reload-or-restart named
 sleep 2; systemctl is-active named
 dig @127.0.0.1 +short empresa.test SOA
+
+passo "8c/10 DHCP (Kea): instalado SEM interfaces; a ativacao na enp0s8 e feita pelo console apos verificar o segmento"
+KEAU=$(stat -c %U /var/lib/kea)
+if ! grep -q 'console-n2' /etc/kea/kea-dhcp4.conf 2>/dev/null; then
+    [ -f /etc/kea/kea-dhcp4.conf ] && cp -a /etc/kea/kea-dhcp4.conf "/etc/kea/kea-dhcp4.conf.antes-console-$TS"
+    install -o root -g "$KEAU" -m 0640 "$ORIGEM/infra/kea/kea-dhcp4.conf.inicial" /etc/kea/kea-dhcp4.conf
+fi
+runuser -u "$KEAU" -- kea-dhcp4 -t /etc/kea/kea-dhcp4.conf >/dev/null && echo "kea-dhcp4 -t (como $KEAU): OK"
+systemctl enable --now kea-dhcp4-server >/dev/null 2>&1 || true
+systemctl restart kea-dhcp4-server; sleep 2; systemctl is-active kea-dhcp4-server
 
 passo "9/10 Banco de dados (migracoes) e usuarios do console"
 cd "$DESTINO"

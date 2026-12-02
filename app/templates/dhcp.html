@@ -1,0 +1,108 @@
+{% extends 'base.html' %}
+{% block titulo %}DHCP{% endblock %}
+{% block cabecalho %}DHCP • Kea DHCPv4 • interface {{ parametros.interface }}{% endblock %}
+{% block conteudo %}
+<div class="d-flex flex-wrap gap-2 mb-3" role="tablist" aria-label="Seções do DHCP">
+    <button class="btn btn-outline-dark btn-sm tab-btn" role="tab" aria-selected="true" data-alvo="h-resumo">Resumo e operação</button>
+    <button class="btn btn-outline-dark btn-sm tab-btn" role="tab" aria-selected="false" data-alvo="h-conc">Concessões</button>
+    <button class="btn btn-outline-dark btn-sm tab-btn" role="tab" aria-selected="false" data-alvo="h-res">Reservas</button>
+    <button class="btn btn-outline-dark btn-sm tab-btn" role="tab" aria-selected="false" data-alvo="h-ver">Versões</button>
+    <button class="btn btn-outline-dark btn-sm tab-btn" role="tab" aria-selected="false" data-alvo="h-logs">Logs</button>
+</div>
+<div id="avisoGeral" class="mb-3" aria-live="polite"></div>
+
+<section id="h-resumo" class="tab-section" role="tabpanel">
+    <div class="row g-3 mb-3" id="cartoesDhcp">
+        <div class="col-md-3"><div class="card-custom"><span class="metric-title">kea-dhcp4</span><div class="metric-val" id="keaEstado">--</div><div class="fonte">systemctl is-active kea-dhcp4-server</div></div></div>
+        <div class="col-md-3"><div class="card-custom"><span class="metric-title">Interfaces</span><div class="metric-val" id="interfaces">--</div><div class="fonte" id="socket67"></div></div></div>
+        <div class="col-md-3"><div class="card-custom"><span class="metric-title">Configuração</span><div class="metric-val" id="validacao">--</div><div class="fonte">kea-dhcp4 -t (como usuário do Kea)</div></div></div>
+        <div class="col-md-3"><div class="card-custom"><span class="metric-title">Concessões ativas</span><div class="metric-val" id="qtdConc">--</div><div class="fonte" id="versaoAtual"></div></div></div>
+    </div>
+    <div class="card-custom mb-3">
+        <div class="fonte mb-2" id="coletaInfo"></div>
+        <h2 class="h6 fw-bold">Parâmetros</h2>
+        <table class="table table-sm w-auto"><tbody>
+            <tr><th>Sub-rede</th><td>{{ parametros.sub_rede }}</td></tr>
+            <tr><th>Faixa dinâmica</th><td>{{ parametros.faixa }}</td></tr>
+            <tr><th>Duração da concessão</th><td>{{ parametros['valid-lifetime'] }} s (renovação T1 {{ parametros['renew-timer'] }} s, T2 {{ parametros['rebind-timer'] }} s)</td></tr>
+            <tr><th>DNS entregue</th><td>{{ parametros.dns }} • domínio {{ parametros.dominio }}</td></tr>
+            <tr><th>Gateway</th><td>{{ parametros.gateway }}</td></tr>
+            <tr><th>Fora da faixa (fixos)</th><td>{% for ip, d in parametros.infraestrutura_fora_da_faixa.items() %}{{ ip }} – {{ d }}{% endfor %}</td></tr>
+        </tbody></table>
+        <p class="small mb-2"><strong>Reserva</strong> é a regra (este MAC deve receber este IP). <strong>Concessão</strong> é o que o servidor
+            efetivamente entregou, com validade. <strong>Renovação</strong> é o cliente estendendo a concessão (em T1) ou pedindo de novo.
+            Alterar ou remover uma reserva <strong>não revoga</strong> uma concessão ativa: o cliente só muda ao renovar ou pedir um novo endereço.</p>
+        {% if pode('configurar') %}
+        <div id="blocoAtivar" class="alert alert-warning d-none">
+            O DHCP ainda não foi ativado (o Kea está instalado sem interfaces e não entrega endereços).
+            Antes de ativar, confirme que <strong>não há outro servidor DHCP</strong> na rede interna, inclusive o do VirtualBox.
+            <div class="form-check mt-2"><input type="checkbox" class="form-check-input" id="chkSegmento">
+                <label class="form-check-label" for="chkSegmento">Verifiquei (VBoxManage list dhcpservers) que a rede interna do laboratório não tem outro DHCP.</label></div>
+            <button class="btn btn-primary btn-sm mt-2" id="btnAtivar">Ativar DHCP na {{ parametros.interface }}</button>
+        </div>
+        {% endif %}
+        {% if pode('operar') %}
+        <h2 class="h6 fw-bold mt-3">Ciclo de vida (kea-dhcp4-server)</h2>
+        <div class="d-flex gap-2 flex-wrap">
+            <button class="btn btn-success btn-sm" data-servico="start">Iniciar</button>
+            <button class="btn btn-warning btn-sm" data-servico="restart">Reiniciar</button>
+            <button class="btn btn-danger btn-sm" data-servico="stop">Parar</button>
+        </div>
+        {% endif %}
+        <div id="servicoResult" class="mt-2" aria-live="polite"></div>
+    </div>
+</section>
+
+<section id="h-conc" class="tab-section d-none" role="tabpanel">
+    <div class="card-custom mb-3">
+        <h2 class="h6 fw-bold">Concessões reais (memfile do Kea)</h2>
+        <div class="table-responsive"><table class="table table-sm align-middle">
+            <thead><tr><th>IP</th><th>MAC</th><th>Hostname</th><th>Estado</th><th>Validade restante</th><th>Expira em</th><th>Reserva</th></tr></thead>
+            <tbody id="tbConc"><tr><td colspan="7">Carregando…</td></tr></tbody></table></div>
+    </div>
+</section>
+
+<section id="h-res" class="tab-section d-none" role="tabpanel">
+    <div class="card-custom mb-3">
+        <h2 class="h6 fw-bold">Reservas em vigor</h2>
+        <div class="table-responsive"><table class="table table-sm align-middle">
+            <thead><tr><th>MAC</th><th>IP reservado</th><th>Hostname</th><th>Descrição</th><th></th></tr></thead>
+            <tbody id="tbRes"><tr><td colspan="5">Carregando…</td></tr></tbody></table></div>
+    </div>
+    {% if pode('configurar') %}
+    <div class="card-custom mb-3">
+        <h2 class="h6 fw-bold" id="tituloRes">Criar reserva</h2>
+        <form id="formRes" class="row g-2 align-items-end">
+            <div class="col-md-3"><label class="form-label" for="rMac">MAC</label><input id="rMac" class="form-control form-control-sm" placeholder="08:00:27:2d:dd:fb" required></div>
+            <div class="col-md-3"><label class="form-label" for="rIp">IP (fora de .100–.150)</label><input id="rIp" class="form-control form-control-sm" placeholder="192.168.100.20" required></div>
+            <div class="col-md-2"><label class="form-label" for="rHost">Hostname</label><input id="rHost" class="form-control form-control-sm"></div>
+            <div class="col-md-3"><label class="form-label" for="rDesc">Descrição</label><input id="rDesc" class="form-control form-control-sm" maxlength="80"></div>
+            <div class="col-md-1"><button class="btn btn-primary btn-sm w-100">Salvar</button></div>
+            <div class="col-12"><button type="button" class="btn btn-link btn-sm p-0 d-none" id="rCancelar">Cancelar edição</button></div>
+        </form>
+        <div id="resResult" class="mt-2" aria-live="polite"></div>
+    </div>
+    {% endif %}
+</section>
+
+<section id="h-ver" class="tab-section d-none" role="tabpanel">
+    <div class="card-custom mb-3">
+        <h2 class="h6 fw-bold">Versões da configuração (/etc/kea/kea-dhcp4.conf)</h2>
+        <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Versão</th><th>Situação</th><th>Origem</th><th>Usuário</th><th>Criada</th><th>Motivo</th><th></th></tr></thead><tbody id="tbVer"></tbody></table></div>
+        <div id="verResult" class="mt-2" aria-live="polite"></div>
+        <pre id="verConteudo" class="conf d-none"></pre>
+    </div>
+</section>
+
+<section id="h-logs" class="tab-section d-none" role="tabpanel">
+    <div class="card-custom mb-3">
+        <h2 class="h6 fw-bold">Logs do Kea (DISCOVER/OFFER/REQUEST/ACK, concessões, erros)</h2>
+        <form id="formLogs" class="d-flex gap-2 mb-2"><label for="lQ" class="visually-hidden">Filtro</label>
+            <input id="lQ" class="form-control form-control-sm" placeholder="filtrar (ex.: DHCP4_LEASE_ALLOC, 08:00:27, ERROR)"><button class="btn btn-sm btn-primary">Filtrar</button></form>
+        <div class="fonte mb-2" id="logsInfo"></div>
+        <div id="logsBox" class="terminal-box">Abra esta aba para carregar.</div>
+        <div id="logsPag" class="mt-2"></div>
+    </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/dhcp.js') }}"></script>{% endblock %}

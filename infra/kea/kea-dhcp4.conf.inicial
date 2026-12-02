@@ -1,0 +1,9 @@
+{
+  "Dhcp4": {
+    "interfaces-config": { "interfaces": [ ] },
+    "lease-database": { "type": "memfile", "persist": true, "name": "/var/lib/kea/kea-leases4.csv", "lfc-interval": 3600 },
+    "subnet4": [ ],
+    "user-context": { "origem": "console-n2: configuracao inicial sem interfaces (nao entrega enderecos)" },
+    "loggers": [ { "name": "kea-dhcp4", "output-options": [ { "output": "stdout" } ], "severity": "INFO" } ]
+  }
+}
