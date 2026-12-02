@@ -1,0 +1,191 @@
+#!/usr/bin/python3 -I
+"""Executor privilegiado do modulo DNS (BIND 9) do console-n2. root:root 0755, chamado via sudo por `consolexec`.
+
+  coletar                         estado em JSON (servico, portas, seriais, validacao, logs)
+  instalado                       sha256 do ultimo pacote de zonas aplicado com sucesso
+  aplicar <sha256>  (stdin JSON)  valida (politica + named-checkzone), instala, recarrega, confere o serial
+  servico <start|stop|restart>
+Codigos: 0 ok | 2 uso | 3 recusado (nada mudou) | 4 falha (zonas anteriores restauradas)
+"""
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+ZONAS = {  # nome da zona -> arquivo (fixos; o console nao escolhe caminhos)
+    'empresa.test': '/etc/bind/zonas/db.empresa.test',
+    '100.168.192.in-addr.arpa': '/etc/bind/zonas/db.192.168.100',
+}
+CHAVE_JSON = {'empresa.test': 'direta', '100.168.192.in-addr.arpa': 'reversa'}
+MARCA_SHA = '/etc/bind/zonas/.console-sha256'
+TMP = '/run/console-dns'
+TIPOS_OK = {'SOA', 'NS', 'A', 'CNAME', 'MX', 'TXT', 'PTR'}
+
+
+def sair(c, m):
+    print(m)
+    sys.exit(c)
+
+
+def run(cmd, entrada=None, timeout=30):
+    return subprocess.run(cmd, input=entrada, capture_output=True, text=True, timeout=timeout)
+
+
+def politica(texto, zona):
+    erros = []
+    for n, l in enumerate(texto.splitlines(), 1):
+        s = l.strip()
+        if not s or s.startswith(';'):
+            continue
+        if s.startswith('$'):
+            if not (s == f'$ORIGIN {zona}.' or re.fullmatch(r'\$TTL \d{2,6}', s)):
+                erros.append(f'linha {n}: diretiva nao permitida')
+            continue
+        campos = s.split()
+        tipo = next((c for c in campos if c in TIPOS_OK or c in ('AAAA', 'SRV', 'DNAME', 'NSEC', 'DS', 'CAA')), None)
+        if tipo not in TIPOS_OK:
+            erros.append(f'linha {n}: tipo de registro nao permitido')
+        if re.search(r'[`$\\]', s.replace(f'$ORIGIN {zona}.', '')):
+            erros.append(f'linha {n}: caractere nao permitido')
+    return erros
+
+
+def checkzone(zona, arquivo):
+    r = run(['named-checkzone', '-k', 'fail', '-i', 'local', zona, arquivo])
+    return r.returncode == 0, (r.stdout + r.stderr).strip()
+
+
+def serial_servido(zona):
+    for tcp in (False, True):
+        cmd = ['dig', '@127.0.0.1', '+short', '+time=2', '+tries=1', zona, 'SOA'] + (['+tcp'] if tcp else [])
+        r = run(cmd, timeout=10)
+        partes = r.stdout.split()
+        if len(partes) >= 3 and partes[2].isdigit():
+            return int(partes[2]), tcp
+    return None, None
+
+
+def recarregar(serial):
+    r = run(['rndc', 'reload'], timeout=30)
+    if r.returncode != 0:
+        return False, 'rndc reload: ' + (r.stderr or r.stdout).strip()[-200:]
+    for _ in range(10):  # confirma que a configuracao carregou: o servidor responde o serial novo
+        time.sleep(0.5)
+        if all(serial_servido(z)[0] == serial for z in ZONAS):
+            return True, ''
+    return False, 'o servidor nao passou a responder o serial novo: ' + str({z: serial_servido(z)[0] for z in ZONAS})
+
+
+def cmd_aplicar(args):
+    if len(args) != 1 or not re.fullmatch(r'[0-9a-f]{64}', args[0]):
+        sair(2, 'ERRO uso: aplicar <sha256>')
+    texto = sys.stdin.read(200001)
+    if len(texto) > 200000:
+        sair(3, 'ERRO etapa=entrada tamanho acima do limite')
+    if hashlib.sha256(texto.encode()).hexdigest() != args[0]:
+        sair(3, 'ERRO etapa=integridade sha256 nao confere')
+    try:
+        pac = json.loads(texto)
+        serial = int(pac['serial'])
+    except (ValueError, KeyError, TypeError):
+        sair(3, 'ERRO etapa=entrada pacote invalido')
+    if run(['systemctl', 'is-active', 'named']).stdout.strip() != 'active':
+        sair(3, 'ERRO etapa=pre-condicao named nao esta ativo; inicie o servico antes de aplicar zonas')
+    atual = {z: serial_servido(z)[0] for z in ZONAS}
+    if any(s is not None and serial <= s for s in atual.values()):
+        sair(3, f'ERRO etapa=serial o serial {serial} nao e maior que o servido {atual}')
+    os.makedirs(TMP, mode=0o700, exist_ok=True)
+    novos = {}
+    for zona, arq in ZONAS.items():
+        conteudo = pac.get(CHAVE_JSON[zona], '')
+        erros = politica(conteudo, zona)
+        if erros:
+            sair(3, f'ERRO etapa=politica zona={zona} ' + '; '.join(erros[:5]))
+        tmp = os.path.join(TMP, os.path.basename(arq))
+        with open(tmp, 'w') as f:
+            f.write(conteudo)
+        ok, saida = checkzone(zona, tmp)
+        if not ok:
+            sair(3, f'ERRO etapa=validacao zona={zona} named-checkzone: {saida[-300:]}')
+        novos[zona] = tmp
+    for arq in ZONAS.values():  # copia de seguranca da versao em vigor
+        if os.path.exists(arq):
+            shutil.copy2(arq, arq + '.anterior')
+    for zona, arq in ZONAS.items():
+        shutil.copyfile(novos[zona], arq + '.tmp')
+        os.chmod(arq + '.tmp', 0o644)
+        shutil.chown(arq + '.tmp', 'root', 'bind')
+        os.replace(arq + '.tmp', arq)
+    r = run(['named-checkconf', '-z'])
+    ok, motivo = (r.returncode == 0, 'named-checkconf -z: ' + (r.stdout + r.stderr).strip()[-200:])
+    if ok:
+        ok, motivo = recarregar(serial)
+    if not ok:
+        for arq in ZONAS.values():
+            if os.path.exists(arq + '.anterior'):
+                shutil.copy2(arq + '.anterior', arq)
+        run(['rndc', 'reload'], timeout=30)
+        sair(4, f'ERRO etapa=carga {motivo} (zonas anteriores restauradas)')
+    with open(MARCA_SHA, 'w') as f:
+        f.write(args[0])
+    print(f'OK sha256={args[0]} serial={serial} zonas={",".join(ZONAS)}')
+
+
+def cmd_instalado(_):
+    try:
+        print(open(MARCA_SHA).read().strip())
+    except FileNotFoundError:
+        print('')
+
+
+def cmd_servico(args):
+    if len(args) != 1 or args[0] not in ('start', 'stop', 'restart'):
+        sair(2, 'ERRO uso: servico <start|stop|restart>')
+    if args[0] != 'stop':
+        r = run(['named-checkconf', '-z'])
+        if r.returncode != 0:
+            sair(3, 'ERRO configuracao invalida, servico nao iniciado: ' + (r.stdout + r.stderr).strip()[-200:])
+    r = run(['systemctl', args[0], 'named'], timeout=50)
+    estado = run(['systemctl', 'is-active', 'named']).stdout.strip()
+    if r.returncode != 0:
+        sair(4, f'ERRO systemctl {args[0]}: {r.stderr.strip()[-200:]} (named={estado})')
+    print(f'OK named={estado}')
+
+
+def cmd_coletar(_):
+    d = {'named': run(['systemctl', 'is-active', 'named']).stdout.strip() or 'unknown'}
+    ss = run(['ss', '-Hlntu', 'sport = :53']).stdout
+    d['porta53_udp'] = any(l.startswith('udp') for l in ss.splitlines())
+    d['porta53_tcp'] = any(l.startswith('tcp') for l in ss.splitlines())
+    d['escutando'] = sorted({l.split()[4] for l in ss.splitlines() if len(l.split()) > 4})
+    d['zonas'] = []
+    for zona, arq in ZONAS.items():
+        s, via_tcp = serial_servido(zona)
+        ok, saida = checkzone(zona, arq) if os.path.exists(arq) else (False, 'arquivo ausente')
+        d['zonas'].append({'zona': zona, 'arquivo': arq, 'serial_servido': s, 'arquivo_valido': ok,
+                           'validacao': saida.splitlines()[-1] if saida else ''})
+    r = run(['named-checkconf', '-z'])
+    d['checkconf_ok'] = r.returncode == 0
+    d['versao'] = run(['named', '-v']).stdout.strip()
+    try:
+        d['instalado_sha'] = open(MARCA_SHA).read().strip()
+    except FileNotFoundError:
+        d['instalado_sha'] = ''
+    lg = run(['journalctl', '-u', 'named', '--no-pager', '-o', 'short-iso', '-n', '250'], timeout=15)
+    d['logs'] = [l for l in lg.stdout.splitlines() if l and not l.startswith('--')]
+    print(json.dumps(d, ensure_ascii=False))
+
+
+COMANDOS = {'coletar': cmd_coletar, 'instalado': cmd_instalado, 'aplicar': cmd_aplicar, 'servico': cmd_servico}
+
+if __name__ == '__main__':
+    if os.geteuid() != 0:
+        sair(2, 'ERRO execute via sudo')
+    if len(sys.argv) < 2 or sys.argv[1] not in COMANDOS:
+        sair(2, 'ERRO subcomando invalido: ' + ', '.join(sorted(COMANDOS)))
+    os.umask(0o022)
+    COMANDOS[sys.argv[1]](sys.argv[2:])

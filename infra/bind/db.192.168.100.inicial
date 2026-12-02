@@ -1,0 +1,5 @@
+; Zona reversa minima instalada pelo setup (serial 1). O console substitui pela versao aplicada.
+$ORIGIN 100.168.192.in-addr.arpa.
+$TTL 300
+@	IN	SOA	ns1.empresa.test. admin.empresa.test. ( 1 3600 600 86400 300 )
+@	IN	NS	ns1.empresa.test.

@@ -18,9 +18,10 @@ from .auditoria import registrar
 from .erros import ErroOperacao
 from .samba import execucao as samba_exec
 from .sistema import execucao as sistema_exec
+from .dns import execucao as dns_exec
 
-HANDLERS = {**samba_exec.HANDLERS, **sistema_exec.HANDLERS}
-RECONCILIAR = {**samba_exec.RECONCILIAR, **sistema_exec.RECONCILIAR}
+HANDLERS = {**samba_exec.HANDLERS, **sistema_exec.HANDLERS, **dns_exec.HANDLERS}
+RECONCILIAR = {**samba_exec.RECONCILIAR, **sistema_exec.RECONCILIAR, **dns_exec.RECONCILIAR}
 INTERVALO_COLETA = 5
 INTERVALO_RECONCILIACAO = 15
 _parar = False
@@ -115,7 +116,7 @@ def main():
                     reconciliar(con, d)
                 ultima_rec = agora
             if agora - ultima_coleta >= INTERVALO_COLETA:
-                for coletor in (coletas.coletar_sistema, coletas.coletar_samba):
+                for coletor in (coletas.coletar_sistema, coletas.coletar_samba, coletas.coletar_dns):
                     try:
                         coletor(con)
                     except Exception as e:

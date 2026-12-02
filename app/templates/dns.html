@@ -1,0 +1,108 @@
+{% extends 'base.html' %}
+{% block titulo %}DNS{% endblock %}
+{% block cabecalho %}DNS interno • BIND 9 • zona {{ zona }}{% endblock %}
+{% block conteudo %}
+<div class="d-flex flex-wrap gap-2 mb-3" role="tablist" aria-label="Seções do DNS">
+    <button class="btn btn-outline-dark btn-sm tab-btn" role="tab" aria-selected="true" data-alvo="d-resumo">Resumo e operação</button>
+    <button class="btn btn-outline-dark btn-sm tab-btn" role="tab" aria-selected="false" data-alvo="d-reg">Registros</button>
+    <button class="btn btn-outline-dark btn-sm tab-btn" role="tab" aria-selected="false" data-alvo="d-cons">Consultar</button>
+    <button class="btn btn-outline-dark btn-sm tab-btn" role="tab" aria-selected="false" data-alvo="d-ver">Versões</button>
+    <button class="btn btn-outline-dark btn-sm tab-btn" role="tab" aria-selected="false" data-alvo="d-logs">Logs</button>
+</div>
+<div id="avisoGeral" class="mb-3" aria-live="polite"></div>
+
+<section id="d-resumo" class="tab-section" role="tabpanel">
+    <div class="row g-3 mb-3" id="cartoesDns">
+        <div class="col-md-3"><div class="card-custom"><span class="metric-title">named</span><div class="metric-val" id="namedEstado">--</div><div class="fonte">systemctl is-active named</div></div></div>
+        <div class="col-md-3"><div class="card-custom"><span class="metric-title">Porta 53</span><div class="metric-val" id="porta53">--</div><div class="fonte" id="escutando"></div></div></div>
+        <div class="col-md-3"><div class="card-custom"><span class="metric-title">Configuração</span><div class="metric-val" id="checkconf">--</div><div class="fonte">named-checkconf -z</div></div></div>
+        <div class="col-md-3"><div class="card-custom"><span class="metric-title">Versão em vigor</span><div class="metric-val" id="versaoAtual">--</div><div class="fonte" id="serialAtual"></div></div></div>
+    </div>
+    <div class="card-custom mb-3">
+        <div class="fonte mb-2" id="coletaInfo"></div>
+        <div class="table-responsive"><table class="table table-sm"><thead><tr><th>Zona</th><th>Arquivo</th><th>Serial servido</th><th>Arquivo válido</th></tr></thead><tbody id="tbZonas"></tbody></table></div>
+        <div class="small" id="bindVersao"></div>
+        {% if pode('configurar') %}
+        <div id="blocoInicial" class="alert alert-info d-none mt-2">
+            As zonas ainda não foram aplicadas pelo console. A configuração inicial proposta cria:
+            <code>servidor</code>, <code>site</code>, <code>mail</code>, <code>console</code> e <code>ubuntu</code> (A),
+            <code>www</code> (CNAME para site) e o MX da zona apontando para <code>mail</code>, com PTR para o servidor e o Ubuntu.
+            <div class="mt-2"><button class="btn btn-primary btn-sm" id="btnInicial">Aplicar configuração inicial</button></div>
+        </div>
+        {% endif %}
+        {% if pode('operar') %}
+        <h2 class="h6 fw-bold mt-3">Ciclo de vida (named)</h2>
+        <div class="d-flex gap-2 flex-wrap">
+            <button class="btn btn-success btn-sm" data-servico="start">Iniciar</button>
+            <button class="btn btn-warning btn-sm" data-servico="restart">Reiniciar</button>
+            <button class="btn btn-danger btn-sm" data-servico="stop">Parar</button>
+        </div>
+        {% endif %}
+        <div id="servicoResult" class="mt-2" aria-live="polite"></div>
+    </div>
+</section>
+
+<section id="d-reg" class="tab-section d-none" role="tabpanel">
+    <div class="card-custom mb-3">
+        <h2 class="h6 fw-bold">Registros da zona {{ zona }} (em vigor)</h2>
+        <p class="small text-muted mb-2">SOA, NS e <code>ns1</code> são de infraestrutura e gerados pelo console. PTRs da zona reversa são gerados a partir dos registros A marcados.</p>
+        <div class="table-responsive"><table class="table table-sm align-middle">
+            <thead><tr><th>Nome</th><th>Tipo</th><th>Valor</th><th>Prioridade</th><th>TTL</th><th>PTR</th><th></th></tr></thead>
+            <tbody id="tbReg"><tr><td colspan="7">Carregando…</td></tr></tbody></table></div>
+    </div>
+    {% if pode('configurar') %}
+    <div class="card-custom mb-3">
+        <h2 class="h6 fw-bold" id="tituloReg">Criar registro</h2>
+        <form id="formReg" class="row g-2 align-items-end">
+            <div class="col-md-3"><label class="form-label" for="rNome">Nome (relativo; @ = zona)</label><input id="rNome" class="form-control form-control-sm" required></div>
+            <div class="col-md-2"><label class="form-label" for="rTipo">Tipo</label>
+                <select id="rTipo" class="form-select form-select-sm">{% for t in tipos %}<option>{{ t }}</option>{% endfor %}</select></div>
+            <div class="col-md-3"><label class="form-label" for="rValor">Valor (IP, nome ou texto)</label><input id="rValor" class="form-control form-control-sm" required></div>
+            <div class="col-md-1"><label class="form-label" for="rPrio">Prior. (MX)</label><input id="rPrio" type="number" min="0" max="65535" class="form-control form-control-sm"></div>
+            <div class="col-md-1"><label class="form-label" for="rTtl">TTL (s)</label><input id="rTtl" type="number" min="60" max="86400" value="300" class="form-control form-control-sm"></div>
+            <div class="col-md-1"><div class="form-check"><input type="checkbox" id="rPtr" class="form-check-input"><label for="rPtr" class="form-check-label">PTR</label></div></div>
+            <div class="col-md-1 d-flex gap-1"><button class="btn btn-primary btn-sm" id="rBotao">Salvar</button></div>
+            <div class="col-12"><button type="button" class="btn btn-link btn-sm d-none p-0" id="rCancelar">Cancelar edição</button></div>
+        </form>
+        <div id="regResult" class="mt-2" aria-live="polite"></div>
+    </div>
+    {% endif %}
+</section>
+
+<section id="d-cons" class="tab-section d-none" role="tabpanel">
+    <div class="card-custom mb-3">
+        <h2 class="h6 fw-bold">Consulta real ao servidor (dig @192.168.100.10)</h2>
+        <form id="formCons" class="row g-2 align-items-end">
+            <div class="col-md-5"><label class="form-label" for="cNome">Nome (ou IP para PTR)</label><input id="cNome" class="form-control form-control-sm" value="site.{{ zona }}" required></div>
+            <div class="col-md-2"><label class="form-label" for="cTipo">Tipo</label>
+                <select id="cTipo" class="form-select form-select-sm">{% for t in tipos_consulta %}<option>{{ t }}</option>{% endfor %}</select></div>
+            <div class="col-md-2"><div class="form-check"><input type="checkbox" id="cTcp" class="form-check-input"><label for="cTcp" class="form-check-label">usar TCP</label></div></div>
+            <div class="col-md-3"><button class="btn btn-primary btn-sm w-100">Consultar</button></div>
+        </form>
+        <div id="consStatus" class="mt-2" aria-live="polite"></div>
+        <pre id="consSaida" class="conf mt-2 d-none"></pre>
+    </div>
+</section>
+
+<section id="d-ver" class="tab-section d-none" role="tabpanel">
+    <div class="card-custom mb-3">
+        <h2 class="h6 fw-bold">Versões das zonas</h2>
+        <p class="small text-muted">Restaurar cria uma <strong>nova</strong> versão com serial novo (maior), para que caches e servidores secundários aceitem a mudança.</p>
+        <div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th>Versão</th><th>Serial</th><th>Situação</th><th>Origem</th><th>Usuário</th><th>Criada</th><th>Motivo</th><th></th></tr></thead><tbody id="tbVer"></tbody></table></div>
+        <div id="verResult" class="mt-2" aria-live="polite"></div>
+        <pre id="verConteudo" class="conf d-none"></pre>
+    </div>
+</section>
+
+<section id="d-logs" class="tab-section d-none" role="tabpanel">
+    <div class="card-custom mb-3">
+        <h2 class="h6 fw-bold">Logs do named (inclui consultas recebidas)</h2>
+        <form id="formLogs" class="d-flex gap-2 mb-2"><label for="lQ" class="visually-hidden">Filtro</label>
+            <input id="lQ" class="form-control form-control-sm" placeholder="filtrar (ex.: query, site, NXDOMAIN, loaded serial)"><button class="btn btn-sm btn-primary">Filtrar</button></form>
+        <div class="fonte mb-2" id="logsInfo"></div>
+        <div id="logsBox" class="terminal-box">Abra esta aba para carregar.</div>
+        <div id="logsPag" class="mt-2"></div>
+    </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/dns.js') }}"></script>{% endblock %}

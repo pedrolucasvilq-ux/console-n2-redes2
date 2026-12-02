@@ -21,7 +21,7 @@ grep -q 'ID=debian' /etc/os-release || { echo "Este script e para o Debian."; ex
 passo "1/10 Pacotes do sistema"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq python3-venv quota samba smbclient openssl sudo >/dev/null
+apt-get install -y -qq python3-venv quota samba smbclient openssl sudo bind9 bind9-dnsutils >/dev/null
 echo "ok"
 
 passo "2/10 Contas tecnicas (console = web sem sudo; consolexec = worker com sudo restrito)"
@@ -81,6 +81,7 @@ openssl x509 -in "$ETC/tls/console.crt" -noout -subject -fingerprint -sha256
 passo "6/10 Executores privilegiados e sudoers"
 install -o root -g root -m 0755 "$ORIGEM/infra/sbin/console-samba" /usr/local/sbin/console-samba
 install -o root -g root -m 0755 "$ORIGEM/infra/sbin/console-sistema" /usr/local/sbin/console-sistema
+install -o root -g root -m 0755 "$ORIGEM/infra/sbin/console-dns" /usr/local/sbin/console-dns
 install -o root -g root -m 0440 "$ORIGEM/infra/sudoers/console-n2" /etc/sudoers.d/console-n2.novo
 if visudo -cf /etc/sudoers.d/console-n2.novo; then mv /etc/sudoers.d/console-n2.novo /etc/sudoers.d/console-n2
 else rm -f /etc/sudoers.d/console-n2.novo; echo "sudoers invalido; abortando"; exit 1; fi
@@ -128,6 +129,25 @@ testparm -s --suppress-prompt /etc/samba/smb.conf >/dev/null 2>/tmp/testparm.$$ 
 rm -f /tmp/testparm.$$
 systemctl is-active --quiet smbd && smbcontrol smbd reload-config || systemctl restart smbd nmbd
 systemctl is-active smbd
+
+passo "8b/10 DNS (BIND 9): opcoes restritas a rede do laboratorio e zonas gerenciadas"
+install -d -o root -g bind -m 0755 /etc/bind/zonas
+if ! grep -q 'console-n2' /etc/bind/named.conf.options; then
+    cp -a /etc/bind/named.conf.options "/etc/bind/named.conf.options.antes-console-$TS"
+    install -o root -g bind -m 0644 "$ORIGEM/infra/bind/named.conf.options" /etc/bind/named.conf.options
+fi
+if ! grep -q 'empresa.test' /etc/bind/named.conf.local; then
+    cp -a /etc/bind/named.conf.local "/etc/bind/named.conf.local.antes-console-$TS"
+    install -o root -g bind -m 0644 "$ORIGEM/infra/bind/named.conf.local" /etc/bind/named.conf.local
+fi
+for z in db.empresa.test db.192.168.100; do   # zonas minimas (serial 1) so na primeira instalacao
+    [ -f "/etc/bind/zonas/$z" ] || install -o root -g bind -m 0644 "$ORIGEM/infra/bind/$z.inicial" "/etc/bind/zonas/$z"
+done
+named-checkconf -z >/dev/null && echo "named-checkconf: OK"
+systemctl enable --now named >/dev/null 2>&1 || true
+systemctl reload-or-restart named
+sleep 2; systemctl is-active named
+dig @127.0.0.1 +short empresa.test SOA
 
 passo "9/10 Banco de dados (migracoes) e usuarios do console"
 cd "$DESTINO"

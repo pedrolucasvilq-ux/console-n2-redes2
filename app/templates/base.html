@@ -24,7 +24,7 @@
         <ul class="nav-sidebar">
             <li><a href="{{ url_for('painel.inicio') }}" class="nav-link {{ 'active' if ep == 'painel.inicio' }}">Visão geral e serviços</a></li>
             <li><a href="{{ url_for('samba.pagina') }}" class="nav-link {{ 'active' if ep.startswith('samba.') }}">Arquivos em rede (Samba)</a></li>
-            <li><span class="nav-link disabled text-white-50">DNS <span class="badge badge-prox ms-auto">próxima etapa</span></span></li>
+            <li><a href="{{ url_for('dns.pagina') }}" class="nav-link {{ 'active' if ep.startswith('dns.') }}">DNS (BIND 9)</a></li>
             <li><span class="nav-link disabled text-white-50">DHCP <span class="badge badge-prox ms-auto">próxima etapa</span></span></li>
             <li><span class="nav-link disabled text-white-50">Laboratórios virtuais <span class="badge badge-prox ms-auto">próxima etapa</span></span></li>
             <li><a href="{{ url_for('admin.tarefas_pagina') }}" class="nav-link {{ 'active' if ep == 'admin.tarefas_pagina' }}">Tarefas</a></li>

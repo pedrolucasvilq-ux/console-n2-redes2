@@ -1,0 +1,18 @@
+// /etc/bind/named.conf.options - instalado pelo console-n2 (copia anterior: named.conf.options.antes-console-*)
+// Servidor autoritativo das zonas internas e resolvedor SOMENTE para a rede do laboratorio.
+// Nao e um resolvedor aberto: consultas, recursao e cache restritos por ACL; sem transferencia de zona.
+acl laboratorio { 127.0.0.0/8; 192.168.100.0/24; };
+
+options {
+    directory "/var/cache/bind";
+    listen-on port 53 { 127.0.0.1; 192.168.100.10; };   // nao escuta na NAT (10.0.2.15) nem na host-only
+    listen-on-v6 { none; };
+    allow-query { laboratorio; };
+    recursion yes;
+    allow-recursion { laboratorio; };
+    allow-query-cache { laboratorio; };
+    allow-transfer { none; };
+    dnssec-validation auto;
+    querylog yes;                                        // consultas aparecem nos logs (aba Logs do console)
+    version "nao divulgada";
+};

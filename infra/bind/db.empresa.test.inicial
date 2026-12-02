@@ -1,0 +1,6 @@
+; Zona minima instalada pelo setup (serial 1). O console substitui pela versao aplicada.
+$ORIGIN empresa.test.
+$TTL 300
+@	IN	SOA	ns1.empresa.test. admin.empresa.test. ( 1 3600 600 86400 300 )
+@	IN	NS	ns1.empresa.test.
+ns1	IN	A	192.168.100.10

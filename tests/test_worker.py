@@ -56,3 +56,21 @@ def test_timeout_vira_desconhecido_e_reconcilia(app, cliente, monkeypatch):
     assert 'desconhecido' in eventos and 'concluida' in eventos
     assert t['segredo'] is None
     assert json.loads(t['resultado'])['reconciliado']
+
+
+def test_dns_aplicado_efetiva_registros(app, cliente, monkeypatch):
+    from app.dns import config as dcfg, execucao as dexec
+    r = cliente('admin').post('/api/dns/inicializar', {'chave': str(uuid.uuid4())})
+    assert r.status_code == 202
+    con = db.abrir(app.config['DB_PATH'])
+    v = con.execute('SELECT * FROM dns_versao').fetchone()
+    _, sha = dcfg.pacote(v['direta'], v['reversa'], v['serial'])
+    monkeypatch.setattr(dexec.remoto, 'executar', lambda *a, **k: (0, f'OK sha256={sha} serial={v["serial"]}', ''))
+    with app.app_context():
+        c = db.get()
+        t = worker.pegar(c)
+        worker.executar(c, t)
+    assert con.execute('SELECT situacao FROM tarefa').fetchone()[0] == 'concluida'
+    assert con.execute('SELECT COUNT(*) FROM dns_registro').fetchone()[0] == len(dcfg.SEMENTE)
+    estado = cliente('leitor').get('/api/dns/estado').get_json()
+    assert estado['aplicada'] and any(x['nome'] == 'www' for x in estado['registros'])

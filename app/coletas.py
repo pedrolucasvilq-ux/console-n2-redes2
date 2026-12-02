@@ -17,6 +17,7 @@ SERVICOS_BASE = [
     {'nome': 'Dovecot • IMAP', 'unidade': 'dovecot', 'porta': 143},
     {'nome': 'OpenSSH • SSH', 'unidade': 'ssh', 'porta': 22},
     {'nome': 'Samba • SMB', 'unidade': 'smbd', 'porta': 445},
+    {'nome': 'BIND 9 • DNS', 'unidade': 'named', 'porta': 53},
 ]
 ESTADOS = {'active': 'ativo', 'inactive': 'inativo', 'failed': 'falha', 'activating': 'iniciando',
            'deactivating': 'parando', 'reloading': 'recarregando'}
@@ -76,3 +77,17 @@ def coletar_samba(con):
         else:
             gravar(con, 'samba', {}, 'console-samba coletar', erro=f'{type(e).__name__}: {e}'[:300])
             con.execute('UPDATE coleta SET coletado_em = 0 WHERE recurso = ?', ('samba',))
+
+
+def coletar_dns(con):
+    try:
+        rc, out, err = remoto.executar('dns', ['coletar'], timeout=20)
+        if rc != 0:
+            raise RuntimeError(remoto.resumo(out + err, 200))
+        gravar(con, 'dns', json.loads(out), 'console-dns coletar (systemctl, ss, dig SOA, named-checkconf, journal)')
+    except Exception as e:
+        if con.execute('SELECT 1 FROM coleta WHERE recurso = ?', ('dns',)).fetchone():
+            con.execute('UPDATE coleta SET erro = ? WHERE recurso = ?', (f'{type(e).__name__}: {e}'[:300], 'dns'))
+        else:
+            gravar(con, 'dns', {}, 'console-dns coletar', erro=f'{type(e).__name__}: {e}'[:300])
+            con.execute('UPDATE coleta SET coletado_em = 0 WHERE recurso = ?', ('dns',))
