@@ -2,6 +2,8 @@
 
 let ESTADO = null;
 let editando = null;
+let divergencias = 0;
+let ultimaColeta = null;
 
 document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => {
   document.querySelectorAll('.tab-section').forEach(s => s.classList.add('d-none'));
@@ -32,8 +34,13 @@ function render() {
   $('testparm').textContent = desat ? 'desconhecido' : (s.testparm_ok ? 'válida' : 'com erro');
   const atual = e.versoes.find(v => v.atual);
   $('versaoAtual').textContent = atual ? `versão ${atual.numero} em vigor (sha256 ${atual.sha256.slice(0, 12)}…)` : 'nenhuma versão aplicada ainda';
-  if (s.instalado_sha && atual && s.instalado_sha !== atual.sha256) {
-    aviso('avisoGeral', 'desconhecido', 'O arquivo instalado no servidor difere da versão registrada (alteração manual?). Reaplique ou restaure uma versão.');
+  // Divergencia so conta se persistir em 2 coletas seguidas (logo apos aplicar, a coleta pode ser anterior)
+  const diverge = !desat && s.instalado_sha && atual && s.instalado_sha !== atual.sha256 && !e.tarefa_aberta;
+  if (c.coletado_em !== ultimaColeta) { divergencias = diverge ? divergencias + 1 : 0; ultimaColeta = c.coletado_em; }
+  if (divergencias >= 2) {
+    aviso('avisoDivergencia', 'desconhecido', 'O arquivo instalado no servidor difere da versão registrada (alteração manual?). Reaplique ou restaure uma versão.');
+  } else {
+    $('avisoDivergencia').innerHTML = '';
   }
   if (s.disco) {
     $('discoSamba').textContent = `${s.disco.usado_mb} / ${s.disco.total_mb} MiB`;

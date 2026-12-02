@@ -139,6 +139,9 @@ if ! runuser -u console -- env CONSOLE_DB="$DADOS/console.db" venv/bin/python -m
     done
 fi
 runuser -u console -- env CONSOLE_DB="$DADOS/console.db" venv/bin/python -m app.cli listar
+# web (console) e worker (consolexec) compartilham o banco pelo grupo `console`: arquivos 0660
+chown console:console "$DADOS"/console.db*
+chmod 0660 "$DADOS"/console.db*
 
 passo "10/10 Servicos systemd e teste de saude"
 install -o root -g root -m 0644 "$ORIGEM/infra/systemd/console-web.service" "$ORIGEM/infra/systemd/console-worker.service" /etc/systemd/system/
