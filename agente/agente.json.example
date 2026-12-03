@@ -1,0 +1,14 @@
+{
+  "escutar": "192.168.56.1",
+  "porta": 8765,
+  "origens_permitidas": ["192.168.56.10"],
+  "arquivo_chave": "lab-agente.key",
+  "vboxmanage": "C:\\Program Files\\Oracle\\VirtualBox\\VBoxManage.exe",
+  "imagem_base": "BASE-LAB-DEBIAN",
+  "snapshot": "v1",
+  "rede_interna": "lab",
+  "perfis": [
+    {"nome": "P1", "cpus": 1, "memoria_mb": 1024},
+    {"nome": "P2", "cpus": 2, "memoria_mb": 2048}
+  ]
+}

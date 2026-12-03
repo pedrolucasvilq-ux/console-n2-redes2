@@ -26,7 +26,7 @@
             <li><a href="{{ url_for('samba.pagina') }}" class="nav-link {{ 'active' if ep.startswith('samba.') }}">Arquivos em rede (Samba)</a></li>
             <li><a href="{{ url_for('dns.pagina') }}" class="nav-link {{ 'active' if ep.startswith('dns.') }}">DNS (BIND 9)</a></li>
             <li><a href="{{ url_for('dhcp.pagina') }}" class="nav-link {{ 'active' if ep.startswith('dhcp.') }}">DHCP (Kea)</a></li>
-            <li><span class="nav-link disabled text-white-50">Laboratórios virtuais <span class="badge badge-prox ms-auto">próxima etapa</span></span></li>
+            <li><a href="{{ url_for('lab.pagina') }}" class="nav-link {{ 'active' if ep.startswith('lab.') }}">Laboratório virtual</a></li>
             <li><a href="{{ url_for('admin.tarefas_pagina') }}" class="nav-link {{ 'active' if ep == 'admin.tarefas_pagina' }}">Tarefas</a></li>
             {% if pode('auditoria') %}
             <li><a href="{{ url_for('admin.auditoria') }}" class="nav-link {{ 'active' if ep == 'admin.auditoria' }}">Auditoria</a></li>

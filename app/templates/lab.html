@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% block titulo %}Laboratório virtual{% endblock %}
+{% block cabecalho %}Laboratório virtual sob demanda • VirtualBox no host físico{% endblock %}
+{% block conteudo %}
+<div id="avisoGeral" class="mb-3" aria-live="polite"></div>
+<div class="row g-3 mb-3" id="cartoesLab">
+    <div class="col-md-3"><div class="card-custom"><span class="metric-title">Capacidade reservada</span><div class="metric-val" id="capMem">--</div><div class="fonte" id="capCpu"></div></div></div>
+    <div class="col-md-3"><div class="card-custom"><span class="metric-title">Host: RAM livre (medida)</span><div class="metric-val" id="hostMem">--</div><div class="fonte" id="hostCpu"></div></div></div>
+    <div class="col-md-3"><div class="card-custom"><span class="metric-title">Minha cota</span><div class="metric-val" id="minhaCota">--</div><div class="fonte">limite {{ cota.instancias }} instância / {{ cota.memoria_mb }} MiB</div></div></div>
+    <div class="col-md-3"><div class="card-custom"><span class="metric-title">Agente do Windows</span><div class="metric-val" id="agente">--</div><div class="fonte" id="vbox"></div></div></div>
+</div>
+<div class="row g-3 mb-3">
+    <div class="col-lg-6"><div class="card-custom">
+        <h2 class="h6 fw-bold">Catálogo de imagens</h2>
+        {% for i in imagens %}
+        <p class="mb-1"><strong>{{ i.id }}</strong> • versão {{ i.versao }} • snapshot <code>{{ i.snapshot }}</code></p>
+        <p class="small mb-1">{{ i.descricao }}</p>
+        <p class="small mb-1">SHA-256 do disco-base: <code class="small">{{ i.sha256 }}</code></p>
+        <p class="small mb-1">Persistência: {{ i.persistencia }}.</p>
+        <p class="small mb-0" id="baseEstado"></p>
+        {% endfor %}
+    </div></div>
+    <div class="col-lg-6"><div class="card-custom">
+        <h2 class="h6 fw-bold">Solicitar desktop</h2>
+        <table class="table table-sm"><thead><tr><th>Perfil</th><th>vCPU</th><th>RAM</th><th>Uso</th><th>Para você</th></tr></thead><tbody>
+        {% for nome, p in perfis.items() %}
+        <tr><td>{{ nome }}</td><td>{{ p.cpus }}</td><td>{{ p.memoria_mb }} MiB</td><td class="small">{{ p.uso }}</td>
+            <td>{{ 'autorizado' if nome in autorizados else 'não autorizado' }}</td></tr>
+        {% endfor %}</tbody></table>
+        {% if pode('tarefas_novos') and autorizados %}
+        <form id="formSolicitar" class="d-flex gap-2 align-items-end">
+            <div><label class="form-label" for="sPerfil">Perfil</label>
+                <select id="sPerfil" class="form-select form-select-sm">{% for nome in autorizados %}<option>{{ nome }}</option>{% endfor %}</select></div>
+            <button class="btn btn-primary btn-sm">Criar desktop</button>
+        </form>
+        {% else %}<p class="small text-muted mb-0">Seu perfil não pode solicitar desktops.</p>{% endif %}
+        <div id="solicitarResult" class="mt-2" aria-live="polite"></div>
+    </div></div>
+</div>
+<div class="card-custom mb-3">
+    <h2 class="h6 fw-bold">Instâncias {% if usuario['papel'] != 'Admin' %}(somente as suas){% endif %}</h2>
+    <p class="small text-muted">Estados: solicitada → em criação → iniciando → disponível ⇄ desligada → em exclusão. "Disponível" só aparece
+        depois que o desktop remoto (RDP 3389) respondeu. Recursos <strong>atribuídos</strong> são os do perfil; <strong>medidos</strong> são os do processo da VM no host.</p>
+    <div class="fonte mb-2" id="coletaInfo"></div>
+    <div class="table-responsive"><table class="table table-sm align-middle">
+        <thead><tr><th>Instância</th><th>Dono</th><th>Perfil (atribuído)</th><th>Medido no host</th><th>Estado</th><th>IP</th><th>Prontidão</th><th>Ações</th></tr></thead>
+        <tbody id="tbInst"><tr><td colspan="8">Carregando…</td></tr></tbody></table></div>
+    <div id="acaoResult" class="mt-2" aria-live="polite"></div>
+    <div id="acessoBox" class="mt-2"></div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/lab.js') }}"></script>{% endblock %}

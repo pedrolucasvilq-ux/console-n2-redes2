@@ -20,9 +20,10 @@ from .samba import execucao as samba_exec
 from .sistema import execucao as sistema_exec
 from .dns import execucao as dns_exec
 from .dhcp import execucao as dhcp_exec
+from .lab import execucao as lab_exec
 
-HANDLERS = {**samba_exec.HANDLERS, **sistema_exec.HANDLERS, **dns_exec.HANDLERS, **dhcp_exec.HANDLERS}
-RECONCILIAR = {**samba_exec.RECONCILIAR, **sistema_exec.RECONCILIAR, **dns_exec.RECONCILIAR, **dhcp_exec.RECONCILIAR}
+HANDLERS = {**samba_exec.HANDLERS, **sistema_exec.HANDLERS, **dns_exec.HANDLERS, **dhcp_exec.HANDLERS, **lab_exec.HANDLERS}
+RECONCILIAR = {**samba_exec.RECONCILIAR, **sistema_exec.RECONCILIAR, **dns_exec.RECONCILIAR, **dhcp_exec.RECONCILIAR, **lab_exec.RECONCILIAR}
 INTERVALO_COLETA = 5
 INTERVALO_RECONCILIACAO = 15
 _parar = False
@@ -117,7 +118,7 @@ def main():
                     reconciliar(con, d)
                 ultima_rec = agora
             if agora - ultima_coleta >= INTERVALO_COLETA:
-                for coletor in (coletas.coletar_sistema, coletas.coletar_samba, coletas.coletar_dns, coletas.coletar_dhcp):
+                for coletor in (coletas.coletar_sistema, coletas.coletar_samba, coletas.coletar_dns, coletas.coletar_dhcp, lab_exec.coletar):
                     try:
                         coletor(con)
                     except Exception as e:

@@ -160,6 +160,18 @@ runuser -u "$KEAU" -- kea-dhcp4 -t /etc/kea/kea-dhcp4.conf >/dev/null && echo "k
 systemctl enable --now kea-dhcp4-server >/dev/null 2>&1 || true
 systemctl restart kea-dhcp4-server; sleep 2; systemctl is-active kea-dhcp4-server
 
+passo "8d/10 Laboratorio virtual: chave compartilhada com o agente do Windows"
+grep -q '^LAB_AGENTE_URL=' "$ETC/console.env" || printf '\nLAB_AGENTE_URL=http://192.168.56.1:8765\nLAB_AGENTE_CHAVE=%s/lab-agente.key\n' "$ETC" >> "$ETC/console.env"
+if [ ! -f "$ETC/lab-agente.key" ]; then
+    python3 -c 'import secrets; print(secrets.token_hex(32))' > "$ETC/lab-agente.key"
+    chown root:console "$ETC/lab-agente.key"; chmod 0640 "$ETC/lab-agente.key"
+    DONO=${SUDO_USER:-root}
+    install -o "$DONO" -m 0600 "$ETC/lab-agente.key" "/home/$DONO/lab-agente.key" 2>/dev/null || true
+    echo "Chave nova gerada. Copia temporaria para levar ao Windows: /home/$DONO/lab-agente.key (apague depois do scp)."
+else
+    echo "Chave do agente ja existe (mantida)."
+fi
+
 passo "9/10 Banco de dados (migracoes) e usuarios do console"
 cd "$DESTINO"
 runuser -u console -- env CONSOLE_DB="$DADOS/console.db" venv/bin/python -m app.cli migrar
