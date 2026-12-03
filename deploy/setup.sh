@@ -152,7 +152,8 @@ dig @127.0.0.1 +short empresa.test SOA
 
 passo "8c/10 DHCP (Kea): instalado SEM interfaces; a ativacao na enp0s8 e feita pelo console apos verificar o segmento"
 KEAU=$(stat -c %U /var/lib/kea)
-if ! grep -q 'console-n2' /etc/kea/kea-dhcp4.conf 2>/dev/null; then
+# So instala a configuracao inicial se o Kea ainda nao foi ativado pelo console (a ativa contem enp0s8).
+if ! grep -qE 'console-n2|enp0s8' /etc/kea/kea-dhcp4.conf 2>/dev/null; then
     [ -f /etc/kea/kea-dhcp4.conf ] && cp -a /etc/kea/kea-dhcp4.conf "/etc/kea/kea-dhcp4.conf.antes-console-$TS"
     install -o root -g "$KEAU" -m 0640 "$ORIGEM/infra/kea/kea-dhcp4.conf.inicial" /etc/kea/kea-dhcp4.conf
 fi
