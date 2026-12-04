@@ -1,7 +1,7 @@
 # 02 — Infraestrutura e máquinas virtuais
 
-> Os valores marcados com **(conferir)** vêm do inventário feito durante o projeto. Eles devem ser
-> confirmados com os comandos da [seção 7](#7-coleta-do-inventário) antes da entrega.
+> Inventário conferido em 04/12/2026 com os comandos da [seção 7](#7-coleta-do-inventário)
+> (`VBoxManage showvminfo`, `lsblk`, `ip -br addr`, `lsb_release`).
 
 ## 1. Host físico
 
@@ -11,7 +11,7 @@
 | CPU | AMD Ryzen 5 5500 (6 núcleos / 12 threads) |
 | RAM | 15,9 GiB |
 | Disco livre (03/12/2026) | ~202 GB |
-| Hipervisor | Oracle VirtualBox 7.2.16 |
+| Hipervisor | Oracle VirtualBox 7.2.16 r174877 |
 | Python (agente do laboratório) | Python 3 com o launcher `pyw` |
 | Agente do laboratório | `C:\lab-agente\agente_lab.py`, porta 8765 na interface host-only 192.168.56.1 |
 
@@ -19,9 +19,9 @@
 
 | VM (VirtualBox) | Hostname | SO | vCPU | RAM | Papel |
 |---|---|---|---|---|---|
-| `Debian 1` | `servidor-debian` | Debian 13 (trixie), kernel 6.12 | 2 | 4 GiB | servidor: console, base, DNS, DHCP, Samba |
-| `Ubuntu 1` | `servidor-teste` | Ubuntu Desktop (conferir versão) | 2 | 2 GiB (era 4 GiB na N1) | cliente de prova (SMB, DNS, DHCP, RDP) |
-| `BASE-LAB-DEBIAN` | — | Debian 13 + Xfce + xrdp | 1 | 1 GiB | imagem-base do laboratório; snapshot `v1`; **nunca é ligada pelo console** |
+| `Debian 1` | `servidor-debian` | Debian 13.6 (trixie), kernel 6.12.107, Python 3.13.5 | 2 | 4069 MiB | servidor: console, base, DNS, DHCP, Samba |
+| `Ubuntu 1` | `servidor-teste` | Ubuntu 26.04.1 LTS (Desktop) | 2 | 2048 MiB (era 4 GiB na N1) | cliente de prova (SMB, DNS, DHCP, RDP) |
+| `BASE-LAB-DEBIAN` | — | Debian 13 + Xfce + xrdp | 1 | 1536 MiB (os clones recebem a RAM do perfil) | imagem-base do laboratório; snapshot `v1`; **nunca é ligada pelo console** |
 | `lab-<dono>-NNN` | igual ao nome | clone vinculado da base | 1 ou 2 | 1 ou 2 GiB | instâncias sob demanda (criadas e excluídas pelo console) |
 
 ### Adaptadores e endereçamento
@@ -43,12 +43,21 @@
 | host-only | 192.168.56.0/24 | — | — | só administração; o DHCP do VirtualBox não é usado pelo Debian |
 | NAT | 10.0.2.0/24 | 10.0.2.2 | do VirtualBox | só o Debian |
 
-### MACs relevantes (conferir)
-| VM | Adaptador | MAC | Por que importa |
-|---|---|---|---|
-| Ubuntu 1 | 1 (lab) | `08:00:27:2d:dd:fb` | chave da reserva DHCP → 192.168.100.20 |
-| Debian 1 | 2 (lab) | *(preencher)* | origem do DHCP; usado em `tcpdump` |
-| Instâncias | 1 | gerado pelo VirtualBox no clone | o worker obtém o IP pela concessão Kea desse MAC |
+### MACs e discos
+
+| VM | Adaptador | Modo | MAC | Observação |
+|---|---|---|---|---|
+| Debian 1 | 1 | NAT | `08:00:27:28:FA:C9` | `enp0s3` 10.0.2.15 |
+| Debian 1 | 2 | intnet `lab` | `08:00:27:98:5B:16` | `enp0s8` 192.168.100.10; origem das respostas DHCP |
+| Debian 1 | 3 | host-only | `08:00:27:F4:8F:4D` | `enp0s9` 192.168.56.10 |
+| Ubuntu 1 | 1 | intnet `lab` | `08:00:27:2D:DD:FB` | chave da reserva DHCP → 192.168.100.20 |
+| BASE-LAB-DEBIAN | 1 | intnet `lab` | `08:00:27:8C:D4:ED` | cada clone recebe um MAC novo do VirtualBox; o worker acha o IP pela concessão desse MAC |
+
+| VM | Disco (SATA 0-0) | Partições / uso |
+|---|---|---|
+| Debian 1 | `Debian-disk002.vdi`, 20 GiB | `sda1` 18,9 GiB `/`, `sda5` 1,1 GiB swap; mais o loop `arquivos.img` de 2 GiB em `/srv/arquivos` |
+| Ubuntu 1 | `Ubuntu-disk002.vdi` | — |
+| BASE-LAB-DEBIAN | disco diferencial do snapshot (`Snapshots/{2deb5518…}.vdi`) | os clones vinculados herdam o snapshot `v1` |
 
 ## 3. Topologia, fluxos e portas
 
