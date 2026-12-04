@@ -13,7 +13,7 @@ servidor Debian do laboratório:
 | | |
 |---|---|
 | Responsável | Pedro Lucas (Engenharia de Software, S4) |
-| Versão | aplicação **3.4.2** (tag `v3.4.2`); tag de avaliação **`entrega-n2`** (commit final com documentação e evidências) |
+| Versão | aplicação **3.4.3** (tag `v3.4.3`); tag de avaliação **`entrega-n2`** (commit final com documentação e evidências) |
 | Situação | funcional e testado em VMs; pendências na seção [Limitações](#limitações-e-pendências) |
 
 ## Problema
@@ -77,7 +77,7 @@ O procedimento completo, incluindo o agente do Windows, atualização e reversã
 ## Testes
 
 ```bash
-python3 -m pytest -q tests        # 82 aprovados, 1 ignorado (v3.4.2)
+python3 -m pytest -q tests        # 83 aprovados, 1 ignorado (v3.4.3)
 ```
 
 Os scripts do cliente real (Ubuntu) ficam em `tests/ubuntu/`: `prova_samba.sh`, `experimento_smb.sh`,

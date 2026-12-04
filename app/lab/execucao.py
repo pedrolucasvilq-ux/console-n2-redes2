@@ -172,11 +172,27 @@ RECONCILIAR = {'lab.criar': reconciliar_criar, 'lab.iniciar': reconciliar_por_es
                'lab.desligar': reconciliar_por_estado, 'lab.excluir': reconciliar_por_estado}
 
 
+# A coleta do laboratorio roda no mesmo laco do worker que as outras coletas. Com o agente fora do ar
+# (ex.: firewall descartando pacotes), cada tentativa esperava ate 40 s e atrasava as coletas da base,
+# do Samba etc., que apareciam como DESATUALIZADO (defeito D-09). Agora: timeout curto na coleta e
+# espera crescente (30 s -> 60 s -> ... -> 300 s) entre tentativas enquanto o agente falhar.
+COLETA_TIMEOUT_S = 6
+_ESPERA = {'falhas': 0, 'proxima': 0.0}
+
+
+def espera_apos_falha(falhas):
+    return min(300, 30 * 2 ** (falhas - 1)) if falhas > 0 else 0
+
+
 def coletar(con):
     """Coleta periodica: indicadores reais do host e das instancias + reconciliacao banco x host."""
+    if time.monotonic() < _ESPERA['proxima']:
+        return
     try:
-        inv = agente.inventario()
+        inv = agente.inventario(timeout=COLETA_TIMEOUT_S)
     except Exception as e:
+        _ESPERA['falhas'] += 1
+        _ESPERA['proxima'] = time.monotonic() + espera_apos_falha(_ESPERA['falhas'])
         erro = f'{type(e).__name__}: {e}'[:300]
         if con.execute("SELECT 1 FROM coleta WHERE recurso = 'lab'").fetchone():
             con.execute("UPDATE coleta SET erro = ? WHERE recurso = 'lab'", (erro,))
@@ -184,6 +200,7 @@ def coletar(con):
             coletas.gravar(con, 'lab', {}, 'agente do Windows', erro=erro)
             con.execute("UPDATE coleta SET coletado_em = 0 WHERE recurso = 'lab'")
         return
+    _ESPERA['falhas'], _ESPERA['proxima'] = 0, 0.0
     coletas.gravar(con, 'lab', inv, 'agente do Windows (Win32 + VBoxManage + tasklist/CIM)')
     no_host = {i['uuid']: i for i in inv.get('instancias', [])}
     abertas = {r['recurso'] for r in con.execute(

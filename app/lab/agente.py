@@ -50,5 +50,5 @@ def chamar(metodo, caminho, dados=None, timeout=60):
         raise ErroAgente(f'agente inacessível: {e.reason}')
 
 
-def inventario():
-    return chamar('GET', '/inventario', timeout=40)
+def inventario(timeout=40):
+    return chamar('GET', '/inventario', timeout=timeout)

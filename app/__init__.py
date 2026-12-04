@@ -6,7 +6,7 @@ import os
 
 from flask import Flask, jsonify, render_template, request
 
-VERSAO = '3.4.2'
+VERSAO = '3.4.3'
 
 
 def _env_int(nome, padrao):

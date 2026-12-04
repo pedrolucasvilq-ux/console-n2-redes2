@@ -57,7 +57,7 @@ nunca é devolvido.
 |---|---|---|---|---|
 | GET/POST | `/login` | pública | form `username`, `password`, `csrf` | redireciona para `/` |
 | POST | `/logout` | sessão | — | revoga a sessão |
-| GET | `/saude` | pública | — | `{"aplicacao": "ok", "versao": "3.4.2", "banco": "ok", "worker_ultima_coleta_s": 3, "worker_ok": true}` |
+| GET | `/saude` | pública | — | `{"aplicacao": "ok", "versao": "3.4.3", "banco": "ok", "worker_ultima_coleta_s": 3, "worker_ok": true}` |
 | GET | `/api/metrics` | consultar | — | CPU, memória, disco, serviços, com `desatualizado` |
 | GET | `/api/logs` | consultar | `unidade`, `q`, `pagina` | linhas do journal da unidade permitida |
 | GET | `/api/tarefas`, `/api/tarefas/<id>` | consultar | — | o Operador e o Leitor veem só as próprias tarefas |

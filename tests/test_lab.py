@@ -109,9 +109,32 @@ def test_falha_no_inicio_limpa_e_libera_reserva(app, cliente, monkeypatch):
 
 def test_reconciliacao_detecta_desligamento_fora_do_console(app, cliente, monkeypatch):
     _criar_e_executar(app, cliente, monkeypatch, AgenteFalso())
-    monkeypatch.setattr(execucao.agente, 'inventario', lambda: {
+    monkeypatch.setattr(execucao.agente, 'inventario', lambda **k: {
         'host': {}, 'instancias': [{'uuid': '11111111-2222-3333-4444-555555555555', 'estado': 'poweroff'}]})
     with app.app_context():
         con = db.get()
         execucao.coletar(con)
         assert con.execute('SELECT estado FROM lab_instancia').fetchone()[0] == 'desligada'
+
+
+def test_coleta_lab_com_agente_fora_nao_trava_as_outras(app, monkeypatch):
+    """D-09: agente inacessivel -> timeout curto e espera crescente; o laco das coletas nao fica preso."""
+    import time
+    from app import db
+    from app.lab import agente, execucao
+    chamadas = []
+
+    def inv(timeout=40):
+        chamadas.append(timeout)
+        raise agente.ErroAgente('agente inacessível: timed out')
+
+    monkeypatch.setattr(agente, 'inventario', inv)
+    execucao._ESPERA.update(falhas=0, proxima=0.0)
+    with app.app_context():
+        con = db.get()
+        execucao.coletar(con)
+        execucao.coletar(con)          # dentro da espera: nao chama o agente de novo
+    assert chamadas == [execucao.COLETA_TIMEOUT_S]
+    assert execucao._ESPERA['proxima'] > time.monotonic() + 20
+    assert [execucao.espera_apos_falha(n) for n in (1, 2, 3, 5, 9)] == [30, 60, 120, 300, 300]
+    execucao._ESPERA.update(falhas=0, proxima=0.0)
