@@ -93,7 +93,6 @@ Legenda: ✅ aprovado · ❌ reprovado (defeito aberto) · 🔁 reprovado e apro
 
 | Item | O que falta | Como fazer |
 |---|---|---|
-| P-SMB-01 | o compartilhamento `compartilhado` (herdado da N1) aparece na listagem | no Debian: `testparm -s --section-name=compartilhado 2>/dev/null`; se não tiver `valid users`, remover ou restringir e registrar |
 | T-EXT-02 | falha controlada do Samba com recuperação | (1) no Ubuntu, `prova_samba.sh` OK; (2) console: Samba → **Parar**; (3) no Ubuntu, repetir → `NT_STATUS_CONNECTION_REFUSED` (diagnóstico: painel mostra smbd inativo, logs); (4) console: **Iniciar**; (5) `prova_samba.sh` → todos conforme. Variante de configuração: restaurar uma versão anterior do Samba e voltar |
 | T-AUD | captura da auditoria depois de sair e entrar | aplicar qualquer configuração, sair, entrar, Auditoria → filtrar pela correlação |
 | T-SEG | captura do Leitor recusado | entrar como `leitor`, tentar uma ação (por exemplo, Parar um serviço) → aviso 403; ver na auditoria como Admin |

@@ -104,8 +104,13 @@ continuou respondendo. A causa é a configuração herdada do `smb.conf` origina
 user` e a seção `[homes]`. O **acesso** aos compartilhamentos do console continua negado sem
 credencial (caso N2/N3), mas os nomes ficam visíveis. A listagem de 02/12 mostra `print$`, `compartilhado`, `carga`, `cargacripto`, `projetos` e `nobody`
 (a seção `[homes]` mapeada para o convidado). O compartilhamento **`compartilhado`** não foi criado pelo
-console. Ele vem da base da N1, e suas permissões precisam ser conferidas (pendência P-SMB-01 em
-[06](06-testes.md#4-pendências)). Correção proposta, ainda não aplicada para não alterar a base da N1
+console. Ele é da base da N1 e foi **preservado**. A conferência de 04/12 (`testparm -s
+--section-name=compartilhado`) mostra `valid users = smbuser`, `path = /srv/samba/compartilhado` e
+`force group = sambagrp`, ou seja, está restrito ao usuário da N1 e **não** está aberto. Observação: o
+`include` do console foi acrescentado no fim do `smb.conf`, então o `testparm` o mostra dentro da última
+seção (`[compartilhado]`). Isso não muda o comportamento, porque o arquivo incluído começa com
+comentários seguidos de seções próprias. Ainda assim, uma linha de parâmetro solta no início desse arquivo
+seria aplicada a `[compartilhado]`. O gerador do console nunca escreve linhas assim. Correção proposta, ainda não aplicada para não alterar a base da N1
 sem registro: `map to guest = never` e remover `[homes]` se não for usado.
 
 ## 5. Falha controlada e recuperação (T-EXT-02)
