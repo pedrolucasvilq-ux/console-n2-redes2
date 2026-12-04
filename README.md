@@ -109,7 +109,7 @@ Os scripts do cliente real (Ubuntu) ficam em `tests/ubuntu/`: `prova_samba.sh`, 
 - Ao remover um usuário Samba, os arquivos dele continuam no disco e ficam sem dono nomeado.
 - A listagem anônima de compartilhamentos Samba continua exposta pela configuração herdada da N1 (`map to guest`, `[homes]`); os nomes aparecem, mas o acesso sem credencial é negado (ver [docs/08](docs/08-servico-exclusivo.md#achado-de-segurança)).
 - No laboratório, a RAM consumida por instância é medida indiretamente, pela queda da RAM livre do host.
-- As pendências de evidência (T-EXT-02, T-AUD, T-DEP) estão listadas em [docs/06-testes.md](docs/06-testes.md#pendências).
+- As pendências de evidência estão listadas em [docs/06-testes.md](docs/06-testes.md#4-pendências).
 
 ## Autoria
 

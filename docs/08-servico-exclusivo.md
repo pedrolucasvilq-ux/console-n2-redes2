@@ -113,5 +113,16 @@ comentários seguidos de seções próprias. Ainda assim, uma linha de parâmetr
 seria aplicada a `[compartilhado]`. O gerador do console nunca escreve linhas assim. Correção proposta, ainda não aplicada para não alterar a base da N1
 sem registro: `map to guest = never` e remover `[homes]` se não for usado.
 
-## 5. Falha controlada e recuperação (T-EXT-02)
-Roteiro em [06 § Pendências](06-testes.md#4-pendências). Resultado a registrar em `evidencias/samba/`.
+## 5. Falha controlada e recuperação (T-EXT-02, 04/12/2026, v3.4.2)
+
+| Passo | Onde | Resultado |
+|---|---|---|
+| 1. Linha de base | Ubuntu: `prova_samba.sh` | todos os casos conforme (20:14 UTC) |
+| 2. Falha controlada | console: Samba → Parar (tarefa #51, 96 ms) | painel: smbd **inativo**, porta 445 **fechada**, configuração válida |
+| 3. Efeito no cliente | Ubuntu: `smbclient //192.168.100.10/projetos -U ana -c ls` | `NT_STATUS_CONNECTION_REFUSED` |
+| 4. Diagnóstico | console: aba Logs | histórico de paradas e inícios do `smbd`; a causa é o serviço parado, não a configuração |
+| 5. Correção | console: Samba → Iniciar (tarefa #53, 94 ms) | smbd **ativo**, 445 **escutando** |
+| 6. Reteste | Ubuntu: `smbclient … -c ls` e `prova_samba.sh` | listagem de `projetos`; prova completa conforme (20:24 UTC) |
+
+Capturas em `evidencias/samba/T-EXT-02a…g`. A auditoria registra a parada e o início com usuário e
+correlação (ver T-AUD).

@@ -84,7 +84,7 @@ Situação: ✅ atendido e comprovado · 🟡 atendido, evidência pendente · �
 | RF-EXT-02 | Cotas por usuário | M | gravação acima da cota rígida recusada (`NT_STATUS_DISK_FULL`) | ✅ |
 | RF-EXT-03 | Provar acesso permitido/negado em cliente real | M | casos P1, P2, N1, N2, N3 conforme o esperado | ✅ |
 | RF-EXT-04 | Medir leitura/escrita concorrente | M | N = 1, 2, 4, 8, com e sem criptografia; vazão e falhas registradas | ✅ |
-| RF-EXT-05 | Falha controlada, correção e reteste do serviço exclusivo | M | diagnóstico e recuperação reproduzíveis | 🟡 |
+| RF-EXT-05 | Falha controlada, correção e reteste do serviço exclusivo | M | diagnóstico e recuperação reproduzíveis | ✅ |
 | RF-AUD-01 | Auditoria persistente e imutável | M | UPDATE/DELETE bloqueados por gatilho; trilha consultável depois de sair e entrar | 🟡 (evidência ao vivo) |
 | RF-TAR-01 | Fila de tarefas idempotente com reconciliação | M | repetir a mesma solicitação devolve a mesma tarefa; uma tarefa aberta por recurso | ✅ |
 

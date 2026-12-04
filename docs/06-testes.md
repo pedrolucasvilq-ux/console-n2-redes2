@@ -66,7 +66,7 @@ Legenda: ✅ aprovado · ❌ reprovado (defeito aberto) · 🔁 reprovado e apro
 | ID | Passos | Esperado | Obtido | Versão | Situação |
 |---|---|---|---|---|---|
 | T-EXT-01 | P1 ana grava; P2 bruno lê; N1 bruno grava; N2 carla lista; N3 senha errada; Q1 ana 7 MiB (> soft); Q2 + 6 MiB (> hard 10) | P1, P2, Q1 permitidos; N1, N2, N3, Q2 negados | todos conforme; N1/N2 `ACCESS_DENIED`, N3 `LOGON_FAILURE`, Q2 `DISK_FULL`; integridade OK | 3.0.x | ✅ |
-| T-EXT-02 | falha controlada → diagnóstico → correção → reteste | recuperação reproduzível | ver roteiro na [§4](#pendências) | — | ⏳ |
+| T-EXT-02 | prova OK → console: Parar smbd → cliente tenta acessar → diagnóstico no painel (smbd inativo, 445 fechada, logs) → console: Iniciar → cliente acessa → prova completa | falha observada no cliente; recuperação pelo console; reteste conforme | prova 20:14 UTC OK → tarefa #51 parou → cliente `NT_STATUS_CONNECTION_REFUSED` → tarefa #53 iniciou (94 ms) → cliente lista `projetos` → prova 20:24 UTC OK | 3.4.2 | ✅ |
 | T-EXT-03 | experimento N = 1, 2, 4, 8 × criptografia off/required | vazão e falhas registradas | 48 rodadas, 0 falhas; escrita satura em ~240 MiB/s a partir de N = 4; `required` com N = 8: 32 MiB/s (−87%) — ver [08](08-servico-exclusivo.md) | 3.0.x | ✅ |
 
 ### Transversais
@@ -93,7 +93,6 @@ Legenda: ✅ aprovado · ❌ reprovado (defeito aberto) · 🔁 reprovado e apro
 
 | Item | O que falta | Como fazer |
 |---|---|---|
-| T-EXT-02 | falha controlada do Samba com recuperação | (1) no Ubuntu, `prova_samba.sh` OK; (2) console: Samba → **Parar**; (3) no Ubuntu, repetir → `NT_STATUS_CONNECTION_REFUSED` (diagnóstico: painel mostra smbd inativo, logs); (4) console: **Iniciar**; (5) `prova_samba.sh` → todos conforme. Variante de configuração: restaurar uma versão anterior do Samba e voltar |
 | T-AUD | captura da auditoria depois de sair e entrar | aplicar qualquer configuração, sair, entrar, Auditoria → filtrar pela correlação |
 | T-SEG | captura do Leitor recusado | entrar como `leitor`, tentar uma ação (por exemplo, Parar um serviço) → aviso 403; ver na auditoria como Admin |
 | T-DEP | reprodução em diretório limpo | ver [07 §6](07-implantacao-operacao.md#6-evidência-de-reprodução) |
