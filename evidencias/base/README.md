@@ -14,3 +14,7 @@
 | T-BASE-06c | T-BASE-06 | 3.4.2 | reteste: listar e baixar | 5 arquivos; `dhcp_cliente.sh` baixado (3,6 KB = 3716 bytes) |
 | T-BASE-07a | T-BASE-07 | 3.4.2 | IMAP, caixa pedro | 2 mensagens, incluindo "Teste do console N2" |
 | T-BASE-07b | T-BASE-07 | 3.4.2 | operador abre o histórico | caixa atribuída: `suporte` |
+| D-09a-leitor-servicos-desatualizado | D-09 | 3.4.2 | leitor abre Serviços da base com o agente do Windows desligado | todos "desconhecido", coleta 32 s, DESATUALIZADO; sem botões de ação para o Leitor (interface) |
+| D-09b-curl-agente-38s-sem-resposta | D-09 | — | `curl` do Debian para o agente desligado | 38 s sem resposta (pacotes descartados) → causa confirmada |
+| D-09c-saude-v3.4.4-coleta-5s | D-09 | 3.4.4 | `/saude` com o agente ainda desligado | versão 3.4.4, worker_ok true, última coleta 5,2 s |
+| D-09d-journal-coleta-lab-espera-crescente | D-09 | 3.4.4 | `journalctl … grep "coleta lab"` | falha 1x (6 s) → próxima em 30 s; 2x → 60 s |
