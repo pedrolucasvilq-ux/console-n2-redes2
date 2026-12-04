@@ -18,3 +18,4 @@
 | D-09b-curl-agente-38s-sem-resposta | D-09 | — | `curl` do Debian para o agente desligado | 38 s sem resposta (pacotes descartados) → causa confirmada |
 | D-09c-saude-v3.4.4-coleta-5s | D-09 | 3.4.4 | `/saude` com o agente ainda desligado | versão 3.4.4, worker_ok true, última coleta 5,2 s |
 | D-09d-journal-coleta-lab-espera-crescente | D-09 | 3.4.4 | `journalctl … grep "coleta lab"` | falha 1x (6 s) → próxima em 30 s; 2x → 60 s |
+| T-BASE-08-upload-ftp-hash-integro | T-BASE-08 | 3.4.4 | upload de `prova.txt` pelo painel | 3138 bytes; listagem FTP presente; HTTP 200; SHA-256 original = FTP = site |

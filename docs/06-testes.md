@@ -39,7 +39,7 @@ Legenda: ✅ aprovado · ❌ reprovado (defeito aberto) · 🔁 reprovado e apro
 | T-BASE-05 | RF-BASE-02 | T-BASE-04 | Versões → restaurar valor anterior | nova versão; em vigor = 6 | versão #2 "restauração (versão #1, valor 6)"; em vigor 6 | 3.4.1 | ✅ |
 | T-BASE-06 | RF-FTP-01 | arquivos na pasta FTP | Testar HTTP; FTP → Listar → baixar | HTTP 200; lista; download por FTP | HTTP 200 em `/` (14,6 ms) e `/arquivos/` (1,5 ms). v3.4.1: **lista falhou** (`501 Option not understood`) → D-07. v3.4.2: 5 arquivos; `dhcp_cliente.sh` baixado (3716 bytes) | 3.4.1 → **3.4.2** | 🔁 |
 | T-BASE-07 | RF-MAIL-01 | e-mail enviado à caixa `pedro` com `sendmail` | Admin: caixa pedro → Consultar; Operador: lista de caixas | mensagens da caixa; o Operador só vê `suporte` | 2 mensagens (incluindo "Teste do console N2"); a caixa do Operador é `suporte` | 3.4.2 | ✅ |
-| T-BASE-08 | RF-FTP-02 | — | upload pelo painel (Visão geral → FTP) | hashes original = FTP = HTTP | — | — | ⏳ |
+| T-BASE-08 | RF-FTP-02 | — | upload pelo painel (Visão geral → FTP e arquivos) | hashes original = FTP = HTTP | `prova.txt` (3138 bytes): presente na listagem FTP; HTTP 200; os 3 SHA-256 iguais (`20fdc7bb…b6b9b1`); marcado como **Íntegro** | 3.4.4 | ✅ |
 
 ### DNS (T-DNS) — script `tests/ubuntu/dns_cliente.sh` no Ubuntu
 | ID | Passos | Esperado | Obtido | Versão | Situação |
@@ -95,4 +95,3 @@ Legenda: ✅ aprovado · ❌ reprovado (defeito aberto) · 🔁 reprovado e apro
 | Item | O que falta | Como fazer |
 |---|---|---|
 | T-DEP | reprodução em diretório limpo | ver [07 §6](07-implantacao-operacao.md#6-evidência-de-reprodução) |
-| T-BASE-08 | upload pelo painel com conferência de hash | Visão geral → enviar um arquivo pelo FTP → conferir os três SHA-256 iguais |
