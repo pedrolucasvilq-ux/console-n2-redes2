@@ -72,8 +72,8 @@ Legenda: ✅ aprovado · ❌ reprovado (defeito aberto) · 🔁 reprovado e apro
 ### Transversais
 | ID | Passos | Esperado | Obtido | Situação |
 |---|---|---|---|---|
-| T-SEG | Leitor tenta POST; Operador tenta P2 e configuração; Admin tenta caixa não atribuída | 403 + auditoria "recusada" sem segredo | automatizado ✅; ao vivo: Operador P2 recusado ✅ | 🟡 falta captura do Leitor |
-| T-AUD | executar operação, sair, entrar, consultar auditoria | trilha consultável e ligada ao resultado pela correlação | — | ⏳ |
+| T-SEG | Leitor (sem botões de ação na interface) envia `POST /api/base/servico` direto pelo console do navegador, com sessão e CSRF válidos; Operador tenta P2 | 403 + auditoria "recusada" sem segredo; serviço inalterado | Leitor: **403** "Ação não autorizada para o seu perfil." e auditoria `recusada` ("perfil Leitor sem operar"); menu sem Auditoria/Usuários; Operador P2 recusado; pytest ✅ (v3.4.4, 04/12) | ✅ |
+| T-AUD | operações (Samba, recusa do Leitor), logout, login, consultar Auditoria | trilha consultável e ligada ao resultado pela correlação | depois do logout (18:53:36) e login (18:53:45), a recusa do Leitor (18:52:17) continua listada; filtro `samba`: cada `servico_start/stop` **solicitada** e o `samba.servico` **concluída** compartilham a correlação (por exemplo, `3b50c653b013`) | ✅ |
 | T-DEP | implantar a partir de clone limpo seguindo [07](07-implantacao-operacao.md) | dependências, migrações e `/saude` reproduzidos | — | ⏳ |
 
 ## 3. Defeitos encontrados
@@ -87,14 +87,12 @@ Legenda: ✅ aprovado · ❌ reprovado (defeito aberto) · 🔁 reprovado e apro
 | D-05 | T-VDI-01 | login RDP/SSH falhava com a senha gerada | caracteres ambíguos (l/1, O/0) digitados errado | alfabeto sem ambíguos | 3.4.0 (agente) |
 | D-06 | T-BASE-03 | "Iniciar" SSH falhava com o sshd parado | systemd remove `/run/sshd` ao parar; `sshd -t` exige o diretório | `preparar_sshd()` recria antes de validar | 3.4.1 |
 | D-07 | T-BASE-06 | listar FTP → `501 Option not understood` | `ftplib.mlsd` envia `OPTS MLST`, que o vsftpd não implementa | NLST + SIZE + MDTM; teste automatizado | 3.4.2 |
-| D-09 | T-SEG (04/12) | página da base como Leitor: todos os serviços "desconhecido", coleta de 32 s, DESATUALIZADO | com o agente do Windows inacessível, a coleta do laboratório esperava até 40 s por tentativa no mesmo laço das outras coletas | coleta do laboratório com timeout de 6 s e espera crescente (30 s → 300 s) enquanto o agente falhar; teste automatizado (3.4.3). A falha passou a ser registrada no journal do worker, porque antes ia só para o banco (3.4.4). Diagnóstico: `curl` do Debian para o agente desligado ficou 38 s sem resposta (pacotes descartados pelo Windows) | 3.4.3–3.4.4 |
+| D-09 | T-SEG (04/12) | página da base como Leitor: todos os serviços "desconhecido", coleta de 32 s, DESATUALIZADO | com o agente do Windows inacessível, a coleta do laboratório esperava até 40 s por tentativa no mesmo laço das outras coletas | coleta do laboratório com timeout de 6 s e espera crescente (30 s → 300 s) enquanto o agente falhar; teste automatizado (3.4.3). A falha passou a ser registrada no journal do worker, porque antes ia só para o banco (3.4.4). Diagnóstico: `curl` do Debian para o agente desligado ficou 38 s sem resposta (pacotes descartados pelo Windows). O mesmo atraso aparece na auditoria das tarefas do Samba antes da correção: 32–37 s entre *solicitada* e *concluída*, com execução de ~95 ms. As tarefas também esperavam o laço preso | 3.4.3–3.4.4 |
 | D-08 | T-DNS-01 | o script de teste removia `seusite.com` do `/etc/hosts` do Ubuntu | `sed` apagava a linha inteira do IP | linha restaurada manualmente (`echo "192.168.100.10 seusite.com" \| sudo tee -a /etc/hosts`) | script de teste |
 
 ## 4. Pendências
 
 | Item | O que falta | Como fazer |
 |---|---|---|
-| T-AUD | captura da auditoria depois de sair e entrar | aplicar qualquer configuração, sair, entrar, Auditoria → filtrar pela correlação |
-| T-SEG | captura do Leitor recusado | entrar como `leitor`, tentar uma ação (por exemplo, Parar um serviço) → aviso 403; ver na auditoria como Admin |
 | T-DEP | reprodução em diretório limpo | ver [07 §6](07-implantacao-operacao.md#6-evidência-de-reprodução) |
 | T-BASE-08 | upload pelo painel com conferência de hash | Visão geral → enviar um arquivo pelo FTP → conferir os três SHA-256 iguais |

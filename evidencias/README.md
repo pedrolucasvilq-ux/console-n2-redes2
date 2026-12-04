@@ -15,5 +15,5 @@ VirtualBox 7.2.16 no Windows 11).
 | `lab/` | T-VDI-01..05 | ver [lab/README.md](lab/README.md); faltam criação, RDP, cota e P2 negado | 3.3.0–3.4.0 | — |
 | `samba/` | T-EXT-01, T-EXT-03 | ver [samba/README.md](samba/README.md) | 3.0.x | prova e CSV do experimento |
 | `samba/` | T-EXT-02 | `T-EXT-02a…g` | 3.4.2 | falha controlada e recuperação |
-| `seguranca/` | T-SEG, T-AUD | capturas | — | pendente |
+| `seguranca/` | T-SEG, T-AUD | ver [seguranca/README.md](seguranca/README.md) | 3.4.4 | 403 no backend; trilha após logout/login |
 | `deploy/` | T-DEP | `setup.log`, `saude.json`, `pytest.txt` | 3.4.2 | pendente |
