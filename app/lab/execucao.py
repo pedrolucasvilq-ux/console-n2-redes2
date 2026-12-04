@@ -192,7 +192,11 @@ def coletar(con):
         inv = agente.inventario(timeout=COLETA_TIMEOUT_S)
     except Exception as e:
         _ESPERA['falhas'] += 1
-        _ESPERA['proxima'] = time.monotonic() + espera_apos_falha(_ESPERA['falhas'])
+        espera = espera_apos_falha(_ESPERA['falhas'])
+        _ESPERA['proxima'] = time.monotonic() + espera
+        if _ESPERA['falhas'] in (1, 2, 4) or _ESPERA['falhas'] % 10 == 0:   # registra sem inundar o journal
+            print(f"[worker] coleta lab falhou ({_ESPERA['falhas']}x): {type(e).__name__}: {str(e)[:150]}; "
+                  f"proxima tentativa em {espera} s", flush=True)
         erro = f'{type(e).__name__}: {e}'[:300]
         if con.execute("SELECT 1 FROM coleta WHERE recurso = 'lab'").fetchone():
             con.execute("UPDATE coleta SET erro = ? WHERE recurso = 'lab'", (erro,))
@@ -200,6 +204,8 @@ def coletar(con):
             coletas.gravar(con, 'lab', {}, 'agente do Windows', erro=erro)
             con.execute("UPDATE coleta SET coletado_em = 0 WHERE recurso = 'lab'")
         return
+    if _ESPERA['falhas']:
+        print(f"[worker] coleta lab: agente respondeu de novo apos {_ESPERA['falhas']} falha(s)", flush=True)
     _ESPERA['falhas'], _ESPERA['proxima'] = 0, 0.0
     coletas.gravar(con, 'lab', inv, 'agente do Windows (Win32 + VBoxManage + tasklist/CIM)')
     no_host = {i['uuid']: i for i in inv.get('instancias', [])}

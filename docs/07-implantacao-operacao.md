@@ -62,7 +62,7 @@ curl -sk https://127.0.0.1:8443/saude; echo
 ## 3. Versão implantada
 
 - **Código:** `git -C ~/console-n2 describe --tags` e `git rev-parse --short HEAD`.
-- **Aplicação:** rodapé do menu (`v3.4.3`) e `/saude` → `"versao"`.
+- **Aplicação:** rodapé do menu (`v3.4.4`) e `/saude` → `"versao"`.
 - **Banco:** `sudo python3 -c "import sqlite3; print(sqlite3.connect('/var/lib/console-n2/console.db').execute('PRAGMA user_version').fetchone()[0])"` → `5`.
 
 ## 4. Atualização

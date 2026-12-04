@@ -10,7 +10,7 @@ Cada uma indica a versão, o ambiente, a ação e o resultado.
 ## 1. Testes automatizados (DEV)
 
 ```bash
-python3 -m pytest -q tests        # v3.4.3: 83 aprovados, 1 ignorado
+python3 -m pytest -q tests        # v3.4.4: 83 aprovados, 1 ignorado
 ```
 
 | Arquivo | Cobre |
@@ -87,7 +87,7 @@ Legenda: ✅ aprovado · ❌ reprovado (defeito aberto) · 🔁 reprovado e apro
 | D-05 | T-VDI-01 | login RDP/SSH falhava com a senha gerada | caracteres ambíguos (l/1, O/0) digitados errado | alfabeto sem ambíguos | 3.4.0 (agente) |
 | D-06 | T-BASE-03 | "Iniciar" SSH falhava com o sshd parado | systemd remove `/run/sshd` ao parar; `sshd -t` exige o diretório | `preparar_sshd()` recria antes de validar | 3.4.1 |
 | D-07 | T-BASE-06 | listar FTP → `501 Option not understood` | `ftplib.mlsd` envia `OPTS MLST`, que o vsftpd não implementa | NLST + SIZE + MDTM; teste automatizado | 3.4.2 |
-| D-09 | T-SEG (04/12) | página da base como Leitor: todos os serviços "desconhecido", coleta de 32 s, DESATUALIZADO | com o agente do Windows inacessível, a coleta do laboratório esperava até 40 s por tentativa no mesmo laço das outras coletas | coleta do laboratório com timeout de 6 s e espera crescente (30 s → 300 s) enquanto o agente falhar; teste automatizado | 3.4.3 |
+| D-09 | T-SEG (04/12) | página da base como Leitor: todos os serviços "desconhecido", coleta de 32 s, DESATUALIZADO | com o agente do Windows inacessível, a coleta do laboratório esperava até 40 s por tentativa no mesmo laço das outras coletas | coleta do laboratório com timeout de 6 s e espera crescente (30 s → 300 s) enquanto o agente falhar; teste automatizado (3.4.3). A falha passou a ser registrada no journal do worker, porque antes ia só para o banco (3.4.4). Diagnóstico: `curl` do Debian para o agente desligado ficou 38 s sem resposta (pacotes descartados pelo Windows) | 3.4.3–3.4.4 |
 | D-08 | T-DNS-01 | o script de teste removia `seusite.com` do `/etc/hosts` do Ubuntu | `sed` apagava a linha inteira do IP | linha restaurada manualmente (`echo "192.168.100.10 seusite.com" \| sudo tee -a /etc/hosts`) | script de teste |
 
 ## 4. Pendências
