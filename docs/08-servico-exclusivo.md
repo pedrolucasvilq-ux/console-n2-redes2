@@ -6,7 +6,7 @@
 |---|---|
 | Responsável | Pedro Lucas |
 | Opção / categoria | **9 — Arquivos em rede**: exportações NFS ou SMB, permissões e cotas; provar acesso permitido/negado e medir leitura/escrita concorrente |
-| Software | Samba 4 (SMB2/SMB3), pacote do Debian 13 (versão exata: `smbd -V`); cotas de disco do Linux (`quota`) |
+| Software | Samba 4.22.11 (SMB2/SMB3), pacote do Debian 13 (`4.22.11+dfsg-0+deb13u1`); cotas de disco do Linux (`quota`) |
 | Problema | Na empresa, os arquivos dos setores ficavam num compartilhamento aberto (`[compartilhamento]` sem `valid users`: qualquer usuário Samba lia e gravava) e sem limite de espaço. Não havia como provar quem pode o quê, nem saber quanto o servidor aguenta |
 | Utilidade empresarial | pastas por setor com leitura e escrita separadas, cota por pessoa para um usuário não lotar o disco, auditoria de acesso (`full_audit`) e criptografia SMB3 por pasta para dados sensíveis. No Campus Acopiara, por exemplo: pasta de projetos dos alunos (escrita do grupo, leitura do professor) |
 | Operações do console | criar/remover compartilhamentos (leitura e escrita por usuário/@grupo, navegável, criptografia off/desired/required); criar/alterar/remover usuários Samba com senha e cota soft/hard; grupos; iniciar/parar/reiniciar `smbd`/`nmbd`; versões e restauração; teste de acesso pelo servidor; logs e `full_audit` |

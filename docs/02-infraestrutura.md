@@ -43,6 +43,17 @@
 | host-only | 192.168.56.0/24 | — | — | só administração; o DHCP do VirtualBox não é usado pelo Debian |
 | NAT | 10.0.2.0/24 | 10.0.2.2 | do VirtualBox | só o Debian |
 
+### Versões dos serviços no Debian (04/12/2026)
+
+| Serviço | Versão |
+|---|---|
+| Samba | 4.22.11-Debian-4.22.11+dfsg-0+deb13u1 |
+| BIND | 9.20.30-1~deb13u1-Debian |
+| Kea DHCPv4 | 2.6.3 |
+| Apache | 2.4.68 (Debian) |
+| Python | 3.13.5 |
+| Cliente Ubuntu: smbclient | 4.23.6-Ubuntu |
+
 ### MACs e discos
 
 | VM | Adaptador | Modo | MAC | Observação |
