@@ -4,7 +4,7 @@ Console web para operar os serviços do servidor Debian do laboratório: Apache,
 (Postfix/Dovecot), SSH, **DNS interno (BIND 9)**, **DHCP (Kea)**, o **laboratório virtual sob demanda** (agente no Windows + VirtualBox) e o **serviço exclusivo: arquivos em rede com Samba (opção 9)**.
 
 
-Responsável: Pedro Lucas. Versão: 3.4.1. Situação: em desenvolvimento (ver "Limitações").
+Responsável: Pedro Lucas. Versão: 3.4.2. Situação: em desenvolvimento (ver "Limitações").
 
 ## Arquitetura resumida
 

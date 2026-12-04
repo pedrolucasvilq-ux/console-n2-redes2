@@ -168,10 +168,20 @@ def _ftp():
 def api_ftp_lista():
     try:
         with _ftp() as f:
+            # vsftpd nao implementa MLSD/OPTS MLST (responde 501): usa NLST + SIZE + MDTM.
+            f.voidcmd('TYPE I')                      # SIZE exige modo binario no vsftpd
             itens = []
-            for nome, fatos in f.mlsd(facts=['type', 'size', 'modify']):
-                if fatos.get('type') == 'file':
-                    itens.append({'nome': nome, 'tamanho': int(fatos.get('size', 0)), 'modificado': fatos.get('modify')})
+            for nome in f.nlst()[:500]:
+                nome = nome.rsplit('/', 1)[-1]
+                try:
+                    tamanho = f.size(nome)           # diretorio -> 550: ignorado (so arquivos)
+                except ftplib.error_perm:
+                    continue
+                try:
+                    modificado = f.voidcmd(f'MDTM {nome}').split()[-1]
+                except ftplib.error_perm:
+                    modificado = None
+                itens.append({'nome': nome, 'tamanho': int(tamanho or 0), 'modificado': modificado})
     except ftplib.all_errors as e:
         return jsonify({'erro': f'FTP indisponível: {type(e).__name__}: {str(e)[:100]}'}), 502
     registrar('ftp', 'listar', 'ok', {'quantidade': len(itens)})

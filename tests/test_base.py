@@ -76,3 +76,28 @@ def test_ssh_sem_nova_conexao_restaura(app, cliente, monkeypatch):
         worker.executar(c, worker.pegar(c))
     assert ['restaurar', 'ssh'] in chamadas
     assert con.execute('SELECT situacao FROM base_config_versao').fetchone()[0] == 'falha'
+
+
+def test_ftp_lista_sem_mlsd(cliente, monkeypatch):
+    """vsftpd responde 501 a MLSD/OPTS MLST: a listagem usa NLST + SIZE + MDTM e ignora diretorios."""
+    import ftplib
+    from app.base import web
+
+    class FTPFalso:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def mlsd(self, *a, **k): raise ftplib.error_perm('501 Option not understood.')
+        def voidcmd(self, cmd):
+            if cmd.startswith('MDTM'):
+                return '213 20261204070000'
+            return '200 ok'
+        def nlst(self): return ['teste.txt', 'pasta']
+        def size(self, nome):
+            if nome == 'pasta':
+                raise ftplib.error_perm('550 Could not get file size.')
+            return 12
+
+    monkeypatch.setattr(web, '_ftp', lambda: FTPFalso())
+    r = cliente('admin').get('/api/ftp/lista')
+    assert r.status_code == 200
+    assert r.get_json() == [{'nome': 'teste.txt', 'tamanho': 12, 'modificado': '20261204070000'}]
