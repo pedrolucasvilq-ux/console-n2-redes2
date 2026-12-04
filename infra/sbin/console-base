@@ -70,6 +70,7 @@ def ler_configs():
     c['postfix'] = int(r.stdout.strip()) // 2**20 if r.stdout.strip().isdigit() else None
     r = run(['doveconf', '-f', 'protocol=imap', '-h', 'mail_max_userip_connections'])
     c['dovecot'] = int(r.stdout.strip()) if r.stdout.strip().isdigit() else None
+    preparar_sshd()
     r = run(['sshd', '-T'])
     m = re.search(r'^maxauthtries (\d+)', r.stdout, re.M)
     c['ssh'] = int(m.group(1)) if m else None
@@ -128,6 +129,7 @@ def cmd_config(args):
         with open(SSHD, 'w') as f:
             f.write(f'# Gerado pelo console-n2 (incluido no inicio do sshd_config: tem precedencia)\nMaxAuthTries {v}\n')
         os.chmod(SSHD, 0o644)
+        preparar_sshd()
         valid = run(['sshd', '-t'])
     if valid.returncode != 0:
         restaurar_arquivo(s)
@@ -154,6 +156,13 @@ def cmd_restaurar(args):
     print(f'OK restaurado {args[0]} valor={ler_configs().get(args[0])}')
 
 
+def preparar_sshd():
+    """Com o ssh parado, o systemd remove /run/sshd (RuntimeDirectory) e 'sshd -t' falha com
+    'Missing privilege separation directory'. Recria o diretorio antes de validar."""
+    os.makedirs('/run/sshd', mode=0o755, exist_ok=True)
+    os.chmod('/run/sshd', 0o755)
+
+
 def cmd_servico(args):
     if len(args) != 2 or args[0] not in UNIDADES or args[1] not in ('start', 'stop', 'restart'):
         sair(2, 'ERRO uso: servico <unidade> <start|stop|restart>')
@@ -162,6 +171,8 @@ def cmd_servico(args):
         checagem = {'apache2': ['apache2ctl', 'configtest'], 'ssh': ['sshd', '-t'], 'postfix': ['postfix', 'check'],
                     'dovecot': ['doveconf', '-n']}.get(u)
         if checagem:
+            if u == 'ssh':
+                preparar_sshd()
             r = run(checagem)
             if r.returncode != 0:
                 sair(3, f'ERRO configuracao invalida ({" ".join(checagem)}); servico nao alterado: {r.stderr.strip()[-200:]}')

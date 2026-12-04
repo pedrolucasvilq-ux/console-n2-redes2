@@ -75,8 +75,9 @@ function restaurar(id) {
 }
 
 document.querySelectorAll('[data-ssh]').forEach(b => b.addEventListener('click', async () => {
+  $('sshSaida').classList.add('d-none');
   const t = await enviar('/api/base/ssh', { operacao: b.dataset.ssh }, 'sshResult');
-  if (t && t.resultado) { $('sshSaida').classList.remove('d-none'); $('sshSaida').textContent = `# ${t.resultado.alvo} • ${t.resultado.autenticacao}\n${t.resultado.saida}`; }
+  if (t && t.situacao === 'concluida' && t.resultado && t.resultado.saida !== undefined) { $('sshSaida').classList.remove('d-none'); $('sshSaida').textContent = `# ${t.resultado.alvo} • ${t.resultado.autenticacao}\n${t.resultado.saida}`; }
 }));
 
 $('btnHttp').addEventListener('click', async () => {
