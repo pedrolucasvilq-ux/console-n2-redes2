@@ -6,7 +6,7 @@ import os
 
 from flask import Flask, jsonify, render_template, request
 
-VERSAO = '3.3.1'
+VERSAO = '3.4.0'
 
 
 def _env_int(nome, padrao):
@@ -58,7 +58,8 @@ def create_app(config=None):
     from .dns.web import bp as bp_dns
     from .dhcp.web import bp as bp_dhcp
     from .lab.web import bp as bp_lab
-    for bp in (bp_auth, bp_painel, bp_admin, bp_samba, bp_dns, bp_dhcp, bp_lab):
+    from .base.web import bp as bp_base
+    for bp in (bp_auth, bp_painel, bp_admin, bp_samba, bp_dns, bp_dhcp, bp_lab, bp_base):
         app.register_blueprint(bp)
 
     @app.context_processor

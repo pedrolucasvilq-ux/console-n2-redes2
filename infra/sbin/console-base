@@ -1,0 +1,217 @@
+#!/usr/bin/python3 -I
+"""Executor privilegiado dos servicos da base (root:root 0755), chamado via sudo pela conta `consolexec`.
+
+  coletar                                  estado em JSON: servicos, portas, configs, fila do Postfix
+  servico <unidade> <start|stop|restart>   unidades: apache2 vsftpd postfix dovecot ssh
+  config <servico> <valor>                 aplica a configuracao basica validada (com copia e restauracao)
+  restaurar <servico>                      volta a copia anterior da configuracao daquele servico
+Codigos: 0 ok | 2 uso | 3 recusado (nada mudou) | 4 falha (anterior restaurada)
+
+Configuracoes (uma por servico, faixa validada aqui e no backend):
+  vsftpd   max_clients                  /etc/vsftpd.conf               (sem validador proprio: reinicia e confere)
+  postfix  message_size_limit (MiB)     postconf -e + postfix check + reload
+  dovecot  mail_max_userip_connections  /etc/dovecot/conf.d/99-console.conf + doveconf -n + reload
+  ssh      MaxAuthTries                 /etc/ssh/sshd_config.d/99-console.conf + sshd -t + reload
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+UNIDADES = ('apache2', 'vsftpd', 'postfix', 'dovecot', 'ssh')
+PORTAS = {'apache2': 80, 'vsftpd': 21, 'postfix': 25, 'dovecot': 143, 'ssh': 22}
+FAIXAS = {'vsftpd': (1, 50), 'postfix': (1, 50), 'dovecot': (1, 50), 'ssh': (1, 10)}
+VSFTPD = '/etc/vsftpd.conf'
+DOVECOT = '/etc/dovecot/conf.d/99-console.conf'
+SSHD = '/etc/ssh/sshd_config.d/99-console.conf'
+POSTFIX = '/etc/postfix/main.cf'
+ARQUIVOS = {'vsftpd': VSFTPD, 'postfix': POSTFIX, 'dovecot': DOVECOT, 'ssh': SSHD}
+
+
+def sair(c, m):
+    print(m)
+    sys.exit(c)
+
+
+def run(cmd, timeout=30, entrada=None):
+    return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, input=entrada)
+
+
+def ativo(u):
+    return run(['systemctl', 'is-active', u]).stdout.strip() == 'active'
+
+
+def escutando(porta):
+    return bool(run(['ss', '-Htln', f'sport = :{porta}']).stdout.strip())
+
+
+def estavel(u, porta, segundos=4):
+    """Confirma servico ativo e porta aberta de forma estavel (falha de configuracao derruba o processo logo)."""
+    ok = 0
+    for _ in range(int(segundos * 4)):
+        time.sleep(0.5)
+        ok = ok + 1 if ativo(u) and escutando(porta) else 0
+        if ok >= 4:
+            return True
+    return False
+
+
+def ler_configs():
+    c = {}
+    try:
+        m = re.findall(r'^\s*max_clients\s*=\s*(\d+)', open(VSFTPD).read(), re.M)
+        c['vsftpd'] = int(m[-1]) if m else 0          # 0 = sem limite (padrao do vsftpd)
+    except OSError:
+        c['vsftpd'] = None
+    r = run(['postconf', '-h', 'message_size_limit'])
+    c['postfix'] = int(r.stdout.strip()) // 2**20 if r.stdout.strip().isdigit() else None
+    r = run(['doveconf', '-f', 'protocol=imap', '-h', 'mail_max_userip_connections'])
+    c['dovecot'] = int(r.stdout.strip()) if r.stdout.strip().isdigit() else None
+    r = run(['sshd', '-T'])
+    m = re.search(r'^maxauthtries (\d+)', r.stdout, re.M)
+    c['ssh'] = int(m.group(1)) if m else None
+    return c
+
+
+def backup(servico):
+    arq = ARQUIVOS[servico]
+    if os.path.exists(arq):
+        shutil.copy2(arq, arq + '.console-anterior')
+    elif os.path.exists(arq + '.console-anterior'):
+        os.remove(arq + '.console-anterior')
+
+
+def restaurar_arquivo(servico):
+    arq = ARQUIVOS[servico]
+    if os.path.exists(arq + '.console-anterior'):
+        shutil.copy2(arq + '.console-anterior', arq)
+    elif servico in ('dovecot', 'ssh') and os.path.exists(arq):
+        os.remove(arq)  # drop-in nao existia antes: remover e o retorno ao estado anterior
+
+
+def recarregar(servico):
+    if servico == 'vsftpd':
+        return run(['systemctl', 'restart', 'vsftpd'])
+    if servico == 'postfix':
+        return run(['postfix', 'reload'])
+    if servico == 'dovecot':
+        return run(['doveadm', 'reload'])
+    return run(['systemctl', 'reload', 'ssh'])
+
+
+def cmd_config(args):
+    if len(args) != 2 or args[0] not in FAIXAS or not args[1].isdigit():
+        sair(2, 'ERRO uso: config <vsftpd|postfix|dovecot|ssh> <valor>')
+    s, v = args[0], int(args[1])
+    lo, hi = FAIXAS[s]
+    if not lo <= v <= hi:
+        sair(3, f'ERRO valor fora da faixa {lo}..{hi}')
+    backup(s)
+    if s == 'vsftpd':
+        txt = open(VSFTPD).read()
+        txt = re.sub(r'^\s*max_clients\s*=.*$', f'max_clients={v}', txt, flags=re.M) if re.search(
+            r'^\s*max_clients\s*=', txt, re.M) else txt.rstrip('\n') + f'\n# console-n2\nmax_clients={v}\n'
+        open(VSFTPD, 'w').write(txt)
+        valid = run(['true'])
+    elif s == 'postfix':
+        r = run(['postconf', '-e', f'message_size_limit={v * 2**20}'])
+        valid = run(['postfix', 'check']) if r.returncode == 0 else r
+    elif s == 'dovecot':
+        with open(DOVECOT, 'w') as f:
+            f.write(f'# Gerado pelo console-n2\nprotocol imap {{\n  mail_max_userip_connections = {v}\n}}\n')
+        os.chmod(DOVECOT, 0o644)
+        valid = run(['doveconf', '-n'])
+    else:
+        with open(SSHD, 'w') as f:
+            f.write(f'# Gerado pelo console-n2 (incluido no inicio do sshd_config: tem precedencia)\nMaxAuthTries {v}\n')
+        os.chmod(SSHD, 0o644)
+        valid = run(['sshd', '-t'])
+    if valid.returncode != 0:
+        restaurar_arquivo(s)
+        sair(3, 'ERRO etapa=validacao ' + (valid.stderr or valid.stdout).strip()[-250:] + ' (configuracao anterior mantida)')
+    r = recarregar(s)
+    unidade = s
+    if r.returncode != 0 or not estavel(unidade, PORTAS[unidade]):
+        restaurar_arquivo(s)
+        recarregar(s)
+        sair(4, f'ERRO etapa=aplicacao {unidade} nao ficou ativo/escutando; configuracao anterior restaurada')
+    atual = ler_configs().get(s)
+    if atual != v:
+        restaurar_arquivo(s)
+        recarregar(s)
+        sair(4, f'ERRO etapa=verificacao valor efetivo {atual} diferente de {v}; anterior restaurada')
+    print(f'OK servico={s} valor={v}')
+
+
+def cmd_restaurar(args):
+    if len(args) != 1 or args[0] not in FAIXAS:
+        sair(2, 'ERRO uso: restaurar <servico>')
+    restaurar_arquivo(args[0])
+    recarregar(args[0])
+    print(f'OK restaurado {args[0]} valor={ler_configs().get(args[0])}')
+
+
+def cmd_servico(args):
+    if len(args) != 2 or args[0] not in UNIDADES or args[1] not in ('start', 'stop', 'restart'):
+        sair(2, 'ERRO uso: servico <unidade> <start|stop|restart>')
+    u, acao = args
+    if acao != 'stop':
+        checagem = {'apache2': ['apache2ctl', 'configtest'], 'ssh': ['sshd', '-t'], 'postfix': ['postfix', 'check'],
+                    'dovecot': ['doveconf', '-n']}.get(u)
+        if checagem:
+            r = run(checagem)
+            if r.returncode != 0:
+                sair(3, f'ERRO configuracao invalida ({" ".join(checagem)}); servico nao alterado: {r.stderr.strip()[-200:]}')
+    r = run(['systemctl', acao, u], timeout=60)
+    estado = run(['systemctl', 'is-active', u]).stdout.strip()
+    if r.returncode != 0:
+        sair(4, f'ERRO systemctl {acao} {u}: {r.stderr.strip()[-200:]} (estado={estado})')
+    print(f'OK {u}={estado}')
+
+
+def fila():
+    """Resumo da fila do Postfix (postqueue -j: um JSON por mensagem)."""
+    r = run(['postqueue', '-j'])
+    if r.returncode != 0:
+        return {'erro': (r.stderr or r.stdout).strip()[-200:]}
+    msgs = []
+    for linha in r.stdout.splitlines():
+        try:
+            msgs.append(json.loads(linha))
+        except ValueError:
+            continue
+    contagem = {}
+    for m in msgs:
+        contagem[m.get('queue_name', '?')] = contagem.get(m.get('queue_name', '?'), 0) + 1
+    itens = [{'id': m.get('queue_id'), 'fila': m.get('queue_name'), 'remetente': m.get('sender'),
+              'destinatarios': [x.get('address') for x in m.get('recipients', [])][:3],
+              'motivo': (m.get('recipients') or [{}])[0].get('delay_reason', '')[:160],
+              'chegada': m.get('arrival_time'), 'tamanho': m.get('message_size')} for m in msgs[:20]]
+    return {'total': len(msgs), 'por_fila': contagem, 'mensagens': itens}
+
+
+def cmd_coletar(_):
+    d = {'servicos': {}}
+    for u in UNIDADES:
+        d['servicos'][u] = {'estado': run(['systemctl', 'is-active', u]).stdout.strip() or 'unknown',
+                            'habilitado': run(['systemctl', 'is-enabled', u]).stdout.strip() or 'unknown',
+                            'porta': PORTAS[u], 'escutando': escutando(PORTAS[u])}
+    d['configs'] = ler_configs()
+    d['fila_postfix'] = fila()
+    r = run(['apache2ctl', '-S'])
+    d['apache_vhosts'] = [l.strip() for l in (r.stdout + r.stderr).splitlines() if 'port' in l or 'namevhost' in l][:10]
+    print(json.dumps(d, ensure_ascii=False))
+
+
+COMANDOS = {'coletar': cmd_coletar, 'servico': cmd_servico, 'config': cmd_config, 'restaurar': cmd_restaurar}
+
+if __name__ == '__main__':
+    if os.geteuid() != 0:
+        sair(2, 'ERRO execute via sudo')
+    if len(sys.argv) < 2 or sys.argv[1] not in COMANDOS:
+        sair(2, 'ERRO subcomando invalido: ' + ', '.join(sorted(COMANDOS)))
+    os.umask(0o022)
+    COMANDOS[sys.argv[1]](sys.argv[2:])

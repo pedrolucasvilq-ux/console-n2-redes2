@@ -31,7 +31,11 @@ def gravar(con, recurso, dados, fonte, erro=None):
                 (recurso, json.dumps(dados, ensure_ascii=False), time.time(), fonte, erro))
 
 
-def ler(con, recurso, intervalo_s=5):
+INTERVALOS = {'sistema': 5, 'samba': 10, 'dns': 10, 'dhcp': 10, 'base': 10, 'lab': 10}
+
+
+def ler(con, recurso, intervalo_s=None):
+    intervalo_s = intervalo_s or INTERVALOS.get(recurso, 10)
     row = con.execute('SELECT * FROM coleta WHERE recurso = ?', (recurso,)).fetchone()
     if row is None:
         return {'dados': None, 'coletado_em': None, 'idade_s': None, 'desatualizado': True,
@@ -106,3 +110,20 @@ def coletar_dhcp(con):
         else:
             gravar(con, 'dhcp', {}, 'console-dhcp coletar', erro=f'{type(e).__name__}: {e}'[:300])
             con.execute('UPDATE coleta SET coletado_em = 0 WHERE recurso = ?', ('dhcp',))
+
+
+def coletar_base(con):
+    try:
+        rc, out, err = remoto.executar('base', ['coletar'], timeout=40)
+        if rc != 0:
+            raise RuntimeError(remoto.resumo(out + err, 200))
+        dados = json.loads(out)
+        from .base.execucao import identidade_host
+        dados['ssh_identidade_host'] = identidade_host()
+        gravar(con, 'base', dados, 'console-base coletar (systemctl, ss, postconf/doveconf/sshd -T, postqueue -j)')
+    except Exception as e:
+        if con.execute("SELECT 1 FROM coleta WHERE recurso = 'base'").fetchone():
+            con.execute("UPDATE coleta SET erro = ? WHERE recurso = 'base'", (f'{type(e).__name__}: {e}'[:300],))
+        else:
+            gravar(con, 'base', {}, 'console-base coletar', erro=f'{type(e).__name__}: {e}'[:300])
+            con.execute("UPDATE coleta SET coletado_em = 0 WHERE recurso = 'base'")

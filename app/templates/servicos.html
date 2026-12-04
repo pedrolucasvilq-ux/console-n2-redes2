@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+{% block titulo %}Serviços da base{% endblock %}
+{% block cabecalho %}Serviços da base • Apache, vsftpd, Postfix, Dovecot, OpenSSH{% endblock %}
+{% block conteudo %}
+<div id="avisoGeral" class="mb-3" aria-live="polite"></div>
+<div class="card-custom mb-3" id="cardServicos">
+    <h2 class="h6 fw-bold">Estado e ciclo de vida</h2>
+    <div class="fonte mb-2" id="coletaInfo"></div>
+    <div class="table-responsive"><table class="table table-sm align-middle">
+        <thead><tr><th>Serviço</th><th>Unidade</th><th>Estado</th><th>Porta</th><th>No boot</th><th>Ações</th></tr></thead>
+        <tbody id="tbServicos"><tr><td colspan="6">Carregando…</td></tr></tbody></table></div>
+    <div id="servicoResult" aria-live="polite"></div>
+    <p class="small text-muted mb-0">Recuperação do SSH: o console <strong>não</strong> usa SSH para religá-lo. A ação é executada pelo
+        executor local (worker com sudo restrito ao script <code>console-base</code>), então "Iniciar" funciona mesmo com o SSH parado.
+        Contingência final: console da VM no VirtualBox.</p>
+</div>
+
+<div class="card-custom mb-3">
+    <h2 class="h6 fw-bold">Configuração básica validada (versionada e restaurável)</h2>
+    <div class="table-responsive"><table class="table table-sm align-middle">
+        <thead><tr><th>Serviço</th><th>Parâmetro</th><th>Em vigor</th><th>Novo valor</th><th>Validação antes de aplicar</th></tr></thead>
+        <tbody>
+        {% for s, p in parametros.items() %}
+        <tr><td>{{ s }}</td><td>{{ p.rotulo }} <code>{{ p.parametro }}</code></td><td id="cfg-{{ s }}">--</td>
+            <td>{% if pode('configurar') %}<div class="d-flex gap-1"><label class="visually-hidden" for="novo-{{ s }}">Novo valor de {{ p.parametro }}</label>
+                <input id="novo-{{ s }}" type="number" min="{{ p.min }}" max="{{ p.max }}" class="form-control form-control-sm" style="width:6rem">
+                <span class="small align-self-center">{{ p.unidade }} ({{ p.min }}–{{ p.max }})</span>
+                <button class="btn btn-primary btn-sm" data-cfg="{{ s }}">Aplicar</button></div>{% else %}—{% endif %}</td>
+            <td class="small">{{ {'vsftpd': 'reinício e verificação de porta 21', 'postfix': 'postfix check + reload', 'dovecot': 'doveconf -n + reload', 'ssh': 'sshd -t + reload + nova conexão por chave'}[s] }}</td></tr>
+        {% endfor %}
+        </tbody></table></div>
+    <div id="cfgResult" aria-live="polite"></div>
+    <details class="mt-2"><summary class="small">Versões das configurações</summary><div id="versoes" class="small"></div></details>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-lg-6"><div class="card-custom">
+        <h2 class="h6 fw-bold">SSH: conexão por chave e operações predefinidas</h2>
+        <p class="small mb-1">Alvo: <code>consolessh@192.168.100.10</code> • chave ed25519 do executor • comando forçado (só leitura).</p>
+        <p class="small mb-2">Identidade do host (known_hosts fixado): <span id="sshIdentidade" class="fonte"></span></p>
+        {% if pode('operar') %}
+        <div class="d-flex gap-2 flex-wrap mb-2">
+            <button class="btn btn-outline-primary btn-sm" data-ssh="identidade">Testar conexão (identidade)</button>
+            <button class="btn btn-outline-primary btn-sm" data-ssh="estado">Estado dos serviços</button>
+            <button class="btn btn-outline-primary btn-sm" data-ssh="disco">Uso de disco</button>
+        </div>
+        {% endif %}
+        <div id="sshResult" aria-live="polite"></div>
+        <pre id="sshSaida" class="conf d-none"></pre>
+    </div></div>
+    <div class="col-lg-6"><div class="card-custom">
+        <h2 class="h6 fw-bold">Apache e site</h2>
+        <button class="btn btn-outline-primary btn-sm mb-2" id="btnHttp">Testar resposta HTTP</button>
+        <div id="httpResult" class="small" aria-live="polite"></div>
+        <div class="fonte" id="vhosts"></div>
+    </div></div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-lg-6"><div class="card-custom">
+        <h2 class="h6 fw-bold">Fila do Postfix</h2>
+        <div id="fila" class="small">Carregando…</div>
+    </div></div>
+    <div class="col-lg-6"><div class="card-custom">
+        <h2 class="h6 fw-bold">Arquivos no FTP (listados e baixados pelo protocolo FTP)</h2>
+        <button class="btn btn-outline-primary btn-sm mb-2" id="btnFtp">Listar</button>
+        <div id="ftpLista" class="small" aria-live="polite"></div>
+    </div></div>
+</div>
+
+<div class="card-custom mb-3">
+    <h2 class="h6 fw-bold">Histórico de e-mail (IMAP) das suas caixas de teste</h2>
+    {% if caixas %}
+    <form id="formCaixa" class="row g-2 align-items-end">
+        <div class="col-md-3"><label class="form-label" for="cxNome">Caixa</label>
+            <select id="cxNome" class="form-select form-select-sm">{% for c in caixas %}<option>{{ c }}</option>{% endfor %}</select></div>
+        <div class="col-md-3"><label class="form-label" for="cxSenha">Senha IMAP (não é gravada)</label>
+            <input id="cxSenha" type="password" class="form-control form-control-sm" autocomplete="off" required></div>
+        <div class="col-md-3"><label class="form-label" for="cxPasta">Pasta</label>
+            <select id="cxPasta" class="form-select form-select-sm"><option value="entrada">Entrada</option><option value="enviados">Enviados</option></select></div>
+        <div class="col-md-3"><button class="btn btn-primary btn-sm w-100">Consultar</button></div>
+    </form>
+    {% else %}<p class="small text-muted mb-0">Nenhuma caixa de teste atribuída ao seu usuário (o perfil administrativo não dá acesso automático a caixas).</p>{% endif %}
+    <div id="cxResult" class="mt-2 small" aria-live="polite"></div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/servicos.js') }}"></script>{% endblock %}

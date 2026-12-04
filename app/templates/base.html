@@ -23,6 +23,7 @@
         {% set ep = request.endpoint or '' %}
         <ul class="nav-sidebar">
             <li><a href="{{ url_for('painel.inicio') }}" class="nav-link {{ 'active' if ep == 'painel.inicio' }}">Visão geral e serviços</a></li>
+            <li><a href="{{ url_for('base.pagina') }}" class="nav-link {{ 'active' if ep.startswith('base.') }}">Serviços da base (FTP, e-mail, SSH, web)</a></li>
             <li><a href="{{ url_for('samba.pagina') }}" class="nav-link {{ 'active' if ep.startswith('samba.') }}">Arquivos em rede (Samba)</a></li>
             <li><a href="{{ url_for('dns.pagina') }}" class="nav-link {{ 'active' if ep.startswith('dns.') }}">DNS (BIND 9)</a></li>
             <li><a href="{{ url_for('dhcp.pagina') }}" class="nav-link {{ 'active' if ep.startswith('dhcp.') }}">DHCP (Kea)</a></li>

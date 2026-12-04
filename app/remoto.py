@@ -9,6 +9,7 @@ SCRIPTS = {
     'sistema': '/usr/local/sbin/console-sistema',
     'dns': '/usr/local/sbin/console-dns',
     'dhcp': '/usr/local/sbin/console-dhcp',
+    'base': '/usr/local/sbin/console-base',
 }
 
 

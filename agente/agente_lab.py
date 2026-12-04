@@ -104,6 +104,8 @@ def instancias():
 def exigir_instancia(uuid):
     if not RE_UUID.match(uuid or ''):
         raise Recusa(400, 'UUID invalido')
+    if info(uuid) is None:   # ja nao existe no host (ex.: removida na recuperacao): 404, nao 403
+        raise Recusa(404, 'instancia nao encontrada no host')
     if extra(uuid, 'lab/papel') != 'instancia':
         raise Recusa(403, 'a VM nao e uma instancia do laboratorio; operacao recusada')
     d = info(uuid)
@@ -182,6 +184,14 @@ def op_inventario(_d):
             'instancias': insts, 'perfis': list(PERFIS.values())}
 
 
+ALFABETO_SENHA = 'abcdefghjkmnpqrstuvwxyz23456789'   # sem caracteres que se confundem (0/o, 1/l/i)
+
+
+def gerar_senha():
+    """16 caracteres aleatorios em 4 grupos (ex.: k7mq-x3vt-9pah-2ndw), ~79 bits; facil de digitar no cliente."""
+    return '-'.join(''.join(secrets.choice(ALFABETO_SENHA) for _ in range(4)) for _ in range(4))
+
+
 def op_criar(d):
     nome, perfil, dono, op = d.get('nome', ''), d.get('perfil', ''), d.get('dono', ''), d.get('operacao', '')
     if not RE_NOME.match(nome) or perfil not in PERFIS or not RE_DONO.match(dono) or not RE_OP.match(op):
@@ -196,7 +206,7 @@ def op_criar(d):
     if base is None or base.get('VMState') != 'poweroff':
         raise Recusa(409, 'imagem-base ausente ou ligada; a base deve permanecer desligada')
     p = PERFIS[perfil]
-    senha = secrets.token_urlsafe(12)
+    senha = gerar_senha()
     dmi = 'lab:' + nome + ':' + base64.b64encode(senha.encode()).decode()
     criada = False
     try:

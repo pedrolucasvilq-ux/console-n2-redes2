@@ -40,7 +40,7 @@
 <div class="card-custom mb-3">
     <h2 class="h6 fw-bold">Instâncias {% if usuario['papel'] != 'Admin' %}(somente as suas){% endif %}</h2>
     <p class="small text-muted">Estados: solicitada → em criação → iniciando → disponível ⇄ desligada → em exclusão. "Disponível" só aparece
-        depois que o desktop remoto (RDP 3389) respondeu. Recursos <strong>atribuídos</strong> são os do perfil; <strong>medidos</strong> são os do processo da VM no host.</p>
+        depois que o desktop remoto (RDP 3389) respondeu. Recursos <strong>atribuídos</strong> são os do perfil; <strong>medidos</strong> vêm do host: CPU do processo da VM; a RAM consumida de fato aparece como queda da "RAM livre" do host (a memória do convidado é alocada pelo driver do VirtualBox, fora do processo).</p>
     <div class="fonte mb-2" id="coletaInfo"></div>
     <div class="table-responsive"><table class="table table-sm align-middle">
         <thead><tr><th>Instância</th><th>Dono</th><th>Perfil (atribuído)</th><th>Medido no host</th><th>Estado</th><th>IP</th><th>Prontidão</th><th>Ações</th></tr></thead>

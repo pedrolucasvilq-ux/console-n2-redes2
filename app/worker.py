@@ -21,12 +21,14 @@ from .sistema import execucao as sistema_exec
 from .dns import execucao as dns_exec
 from .dhcp import execucao as dhcp_exec
 from .lab import execucao as lab_exec
+from .base import execucao as base_exec
 
-HANDLERS = {**samba_exec.HANDLERS, **sistema_exec.HANDLERS, **dns_exec.HANDLERS, **dhcp_exec.HANDLERS, **lab_exec.HANDLERS}
-RECONCILIAR = {**samba_exec.RECONCILIAR, **sistema_exec.RECONCILIAR, **dns_exec.RECONCILIAR, **dhcp_exec.RECONCILIAR, **lab_exec.RECONCILIAR}
-INTERVALO_COLETA = 5
+HANDLERS = {**samba_exec.HANDLERS, **sistema_exec.HANDLERS, **dns_exec.HANDLERS, **dhcp_exec.HANDLERS, **lab_exec.HANDLERS, **base_exec.HANDLERS}
+RECONCILIAR = {**samba_exec.RECONCILIAR, **sistema_exec.RECONCILIAR, **dns_exec.RECONCILIAR, **dhcp_exec.RECONCILIAR, **lab_exec.RECONCILIAR, **base_exec.RECONCILIAR}
 INTERVALO_RECONCILIACAO = 15
 _parar = False
+COLETORES = [(coletas.coletar_sistema, 'sistema'), (coletas.coletar_samba, 'samba'), (coletas.coletar_dns, 'dns'),
+             (coletas.coletar_dhcp, 'dhcp'), (coletas.coletar_base, 'base'), (lab_exec.coletar, 'lab')]
 
 
 def _sinal(*_):
@@ -106,7 +108,8 @@ def main():
                         ('Worker reiniciado durante a execução; reconciliando.', t['id']))
             reconciliar(con, con.execute('SELECT * FROM tarefa WHERE id = ?', (t['id'],)).fetchone())
         log(f'iniciado ({len(presas)} tarefa(s) reconciliadas no início)')
-        ultima_coleta = ultima_rec = 0.0
+        ultima_rec = 0.0
+        ultima = {}
         while not _parar:
             t = pegar(con)
             if t is not None:
@@ -117,13 +120,14 @@ def main():
                 for d in con.execute("SELECT * FROM tarefa WHERE situacao = 'desconhecido'").fetchall():
                     reconciliar(con, d)
                 ultima_rec = agora
-            if agora - ultima_coleta >= INTERVALO_COLETA:
-                for coletor in (coletas.coletar_sistema, coletas.coletar_samba, coletas.coletar_dns, coletas.coletar_dhcp, lab_exec.coletar):
+            for coletor, recurso in COLETORES:   # cada coleta no seu intervalo; uma por volta do laco
+                if agora - ultima.get(recurso, 0) >= coletas.INTERVALOS[recurso]:
                     try:
                         coletor(con)
                     except Exception as e:
-                        log(f'coleta {coletor.__name__} falhou: {type(e).__name__}: {e}')
-                ultima_coleta = agora
+                        log(f'coleta {recurso} falhou: {type(e).__name__}: {e}')
+                    ultima[recurso] = time.monotonic()
+                    break
             time.sleep(0.5)
     log('encerrado')
     return 0

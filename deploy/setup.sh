@@ -83,6 +83,8 @@ install -o root -g root -m 0755 "$ORIGEM/infra/sbin/console-samba" /usr/local/sb
 install -o root -g root -m 0755 "$ORIGEM/infra/sbin/console-sistema" /usr/local/sbin/console-sistema
 install -o root -g root -m 0755 "$ORIGEM/infra/sbin/console-dns" /usr/local/sbin/console-dns
 install -o root -g root -m 0755 "$ORIGEM/infra/sbin/console-dhcp" /usr/local/sbin/console-dhcp
+install -o root -g root -m 0755 "$ORIGEM/infra/sbin/console-base" /usr/local/sbin/console-base
+install -o root -g root -m 0755 "$ORIGEM/infra/sbin/console-ssh-op" /usr/local/sbin/console-ssh-op
 install -o root -g root -m 0440 "$ORIGEM/infra/sudoers/console-n2" /etc/sudoers.d/console-n2.novo
 if visudo -cf /etc/sudoers.d/console-n2.novo; then mv /etc/sudoers.d/console-n2.novo /etc/sudoers.d/console-n2
 else rm -f /etc/sudoers.d/console-n2.novo; echo "sudoers invalido; abortando"; exit 1; fi
@@ -172,6 +174,22 @@ if [ ! -f "$ETC/lab-agente.key" ]; then
 else
     echo "Chave do agente ja existe (mantida)."
 fi
+
+passo "8e/10 Base: conta SSH restrita (chave do executor + comando forcado) e caixas de teste"
+grep -q '^CONSOLE_CAIXAS=' "$ETC/console.env" || printf '\n# Caixas de teste por usuario do console (Admin NAO le qualquer caixa)\nCONSOLE_CAIXAS=admin=pedro;operador=suporte\n' >> "$ETC/console.env"
+grep -qE '^Include /etc/ssh/sshd_config.d/\*\.conf' /etc/ssh/sshd_config || echo "ATENCAO: sshd_config sem Include de sshd_config.d (MaxAuthTries pelo console nao tera efeito)"
+id consolessh >/dev/null 2>&1 || useradd --system --home-dir /var/lib/consolessh --no-create-home --shell /bin/sh consolessh
+passwd -l consolessh >/dev/null 2>&1 || true
+install -d -o consolexec -g console -m 0700 "$DADOS/ssh"
+[ -f "$DADOS/ssh/id_ed25519" ] || runuser -u consolexec -- ssh-keygen -q -t ed25519 -N '' -C 'console-n2 executor' -f "$DADOS/ssh/id_ed25519"
+install -d -o root -g root -m 0755 /var/lib/consolessh /var/lib/consolessh/.ssh
+printf 'restrict,command="/usr/local/sbin/console-ssh-op",from="192.168.100.10,127.0.0.1" %s\n' "$(cat "$DADOS/ssh/id_ed25519.pub")" > /var/lib/consolessh/.ssh/authorized_keys
+chmod 0644 /var/lib/consolessh/.ssh/authorized_keys
+ssh-keyscan -t ed25519 192.168.100.10 2>/dev/null > "$DADOS/ssh/known_hosts"
+chown consolexec:console "$DADOS/ssh/known_hosts"; chmod 0644 "$DADOS/ssh/known_hosts"
+ssh-keygen -l -f "$DADOS/ssh/known_hosts"
+runuser -u consolexec -- ssh -i "$DADOS/ssh/id_ed25519" -o UserKnownHostsFile="$DADOS/ssh/known_hosts" -o StrictHostKeyChecking=yes \
+    -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=5 consolessh@192.168.100.10 identidade && echo "SSH por chave: OK" || echo "ATENCAO: teste SSH por chave falhou"
 
 passo "9/10 Banco de dados (migracoes) e usuarios do console"
 cd "$DESTINO"

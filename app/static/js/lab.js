@@ -31,7 +31,7 @@ function render() {
     return `<tr><td class="fw-semibold">${esc(i.nome)}<div class="fonte">${esc(i.imagem)}${i.uuid ? ' • ' + esc(i.uuid.slice(0, 8)) : ''}</div>
       <details class="small"><summary>transições</summary><pre class="small mb-0">${eventos}</pre></details></td>
       <td>${esc(i.dono)}</td><td>${esc(i.perfil)}: ${i.cpus} vCPU / ${i.memoria_mb} MiB</td>
-      <td class="small">${i.memoria_medida_mb != null ? i.memoria_medida_mb + ' MiB' : '—'} • CPU ${i.cpu_medida_pct != null ? i.cpu_medida_pct + '%' : '—'}<div class="fonte">host: ${esc(i.host_estado)}</div></td>
+      <td class="small">CPU ${i.cpu_medida_pct != null ? i.cpu_medida_pct + '%' : '—'}<div class="fonte">RAM real: ver queda da "RAM livre" do host • host: ${esc(i.host_estado)}</div></td>
       <td><span class="estado estado-${COR[i.estado] || 'desconhecido'}">${esc(ROTULO[i.estado] || i.estado)}</span>${ocupada ? `<div class="fonte">tarefa #${i.tarefa_aberta.id} ${esc(NOMES_SITUACAO[i.tarefa_aberta.situacao])}</div>` : ''}${i.erro ? `<div class="fonte text-danger">${esc(i.erro)}</div>` : ''}</td>
       <td>${esc(i.ip || '—')}</td><td>${i.pronta_em_s != null ? i.pronta_em_s + ' s' : '—'}</td><td class="d-flex flex-wrap gap-1">${botoes.join('')}</td></tr>`;
   }).join('') : '<tr><td colspan="8" class="text-muted">Nenhuma instância.</td></tr>';

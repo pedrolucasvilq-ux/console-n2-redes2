@@ -1,0 +1,11 @@
+#!/bin/sh
+# Comando forcado da conta `consolessh` (authorized_keys: restrict,command="/usr/local/sbin/console-ssh-op").
+# A chave do console so consegue executar estas operacoes predefinidas, somente leitura, pelo SSH.
+case "$SSH_ORIGINAL_COMMAND" in
+    identidade) echo "hostname=$(hostname)"; echo "fqdn=$(hostname -f 2>/dev/null)"; echo "kernel=$(uname -r)";
+                echo "sistema=$(. /etc/os-release; echo "$PRETTY_NAME")"; echo "uptime=$(uptime -p)" ;;
+    estado)     for u in apache2 vsftpd postfix dovecot ssh smbd named kea-dhcp4-server console-web console-worker; do
+                    echo "$u=$(systemctl is-active "$u")"; done ;;
+    disco)      df -h / /srv/arquivos /srv/portal 2>/dev/null ;;
+    *)          echo "operacao nao permitida: use identidade, estado ou disco"; exit 1 ;;
+esac
