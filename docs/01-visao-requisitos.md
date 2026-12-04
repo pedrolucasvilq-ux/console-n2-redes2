@@ -83,7 +83,7 @@ Situação: ✅ atendido e comprovado · 🟡 atendido, evidência pendente · �
 | RF-EXT-01 | Gerir compartilhamentos, usuários, grupos e permissões Samba | M | `testparm` antes de aplicar; versão restaurável | ✅ |
 | RF-EXT-02 | Cotas por usuário | M | gravação acima da cota rígida recusada (`NT_STATUS_DISK_FULL`) | ✅ |
 | RF-EXT-03 | Provar acesso permitido/negado em cliente real | M | casos P1, P2, N1, N2, N3 conforme o esperado | ✅ |
-| RF-EXT-04 | Medir leitura/escrita concorrente | M | N = 1, 2, 4, 8, com e sem criptografia; vazão e falhas registradas | 🟡 (CSV completo a anexar) |
+| RF-EXT-04 | Medir leitura/escrita concorrente | M | N = 1, 2, 4, 8, com e sem criptografia; vazão e falhas registradas | ✅ |
 | RF-EXT-05 | Falha controlada, correção e reteste do serviço exclusivo | M | diagnóstico e recuperação reproduzíveis | 🟡 |
 | RF-AUD-01 | Auditoria persistente e imutável | M | UPDATE/DELETE bloqueados por gatilho; trilha consultável depois de sair e entrar | 🟡 (evidência ao vivo) |
 | RF-TAR-01 | Fila de tarefas idempotente com reconciliação | M | repetir a mesma solicitação devolve a mesma tarefa; uma tarefa aberta por recurso | ✅ |
@@ -188,11 +188,11 @@ Formato: requisito → componente → teste → evidência → versão. Os teste
 | RF-BASE-04 | `console-ssh-op`, setup 8e | T-BASE-02 | capturas identidade/estado/disco | v3.4.0 |
 | RF-FTP-01 | `app/base/web.py` (`api_ftp_lista`) | `test_ftp_lista_sem_mlsd`; T-BASE-06 | captura da lista de 5 arquivos + download | **v3.4.2** (D-07) |
 | RF-MAIL-01 | `api_email_caixa`, `CONSOLE_CAIXAS` | `test_admin_nao_le_caixa_nao_atribuida`; T-BASE-07 | captura da caixa pedro; operador só vê suporte | v3.4.0 |
-| RF-DNS-01..03 | `app/dns`, `console-dns` | `test_dns_config.py`; T-DNS-01/02 (`dns_cliente.sh`) | seriais 2026120200 → 03 | v3.1.0 |
-| RF-DHCP-01..03 | `app/dhcp`, `console-dhcp` | `test_dhcp_config.py`; T-DHCP-01/02 (`dhcp_cliente.sh`) | reserva .20 mantida, renovação, restauração | v3.2.0 / v3.3.1 |
+| RF-DNS-01..03 | `app/dns`, `console-dns` | `test_dns_config.py`; T-DNS-01/02 (`dns_cliente.sh`) | `evidencias/dns/prova-dns-20261202-102109.txt` (seriais 2026120200 → 03) | v3.1.0 |
+| RF-DHCP-01..03 | `app/dhcp`, `console-dhcp` | `test_dhcp_config.py`; T-DHCP-01/02 (`dhcp_cliente.sh`) | `evidencias/dhcp/prova-dhcp-20261202-104935.txt` | v3.2.0 / v3.3.1 |
 | RF-VDI-01..05 | `app/lab`, `agente/agente_lab.py` | `test_lab.py`; T-VDI-01..04 | tempos de criação e prontidão, cota, isolamento | v3.3.0 → v3.4.0 |
-| RF-EXT-01..03 | `app/samba`, `console-samba` | `test_samba_config.py`; T-EXT-01 (`prova_samba.sh`) | P1, P2, N1–N3, Q1, Q2 | v3.0.0 |
-| RF-EXT-04 | `tests/ubuntu/experimento_smb.sh` | T-EXT-03 | relatório em [08](08-servico-exclusivo.md) | v3.0.0 |
+| RF-EXT-01..03 | `app/samba`, `console-samba` | `test_samba_config.py`; T-EXT-01 (`prova_samba.sh`) | `evidencias/samba/prova-samba-20261202-091410.txt` | v3.0.0 |
+| RF-EXT-04 | `tests/ubuntu/experimento_smb.sh` | T-EXT-03 | `evidencias/samba/experimento-smb-20261202-092002.csv` + relatório em [08](08-servico-exclusivo.md) | v3.0.0 |
 | RF-AUD-01 | migração 001 (gatilhos), `app/auditoria.py` | `test_web.py`; T-AUD | página Auditoria | v3.0.0 |
 | RF-TAR-01 | `app/tarefas.py`, `app/worker.py` | `test_worker.py` | — | v3.0.0 |
 

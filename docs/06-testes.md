@@ -50,8 +50,8 @@ Legenda: ✅ aprovado · ❌ reprovado (defeito aberto) · 🔁 reprovado e apro
 ### DHCP (T-DHCP) — script `tests/ubuntu/dhcp_cliente.sh`
 | ID | Passos | Esperado | Obtido | Versão | Situação |
 |---|---|---|---|---|---|
-| T-DHCP-01 | Ubuntu em modo automático; `dhcp_cliente.sh` | endereço, /24, DNS .10, servidor .10 | conforme | 3.2.0 | ✅ |
-| T-DHCP-02 | criar reserva MAC → .20; renovar; reserva duplicada; remover a reserva e renovar; restaurar | .20 observado; conflito recusado (409); sem reserva → pool (.100); restauração → .20 | conforme; serviço seguiu operacional | 3.2.0 / 3.3.1 | ✅ |
+| T-DHCP-01 | Ubuntu em modo automático; `dhcp_cliente.sh` | endereço, /24, DNS .10, servidor .10 | .20/24, servidor DHCP .10, DNS .10, domínio empresa.test, concessão 600 s, sem gateway | 3.2.0 | ✅ |
+| T-DHCP-02 | criar reserva MAC → .20; renovar; reserva duplicada; remover a reserva e renovar; restaurar | .20 observado; conflito recusado (409); sem reserva → pool (.100); restauração → .20 | .20 → (reserva removida, sem renovar) .20 → (renovação) .100 → (restaurada) .20; serviço seguiu operacional | 3.2.0 / 3.3.1 | ✅ |
 
 ### Laboratório virtual (T-VDI)
 | ID | Passos | Esperado | Obtido | Versão | Situação |
@@ -65,9 +65,9 @@ Legenda: ✅ aprovado · ❌ reprovado (defeito aberto) · 🔁 reprovado e apro
 ### Serviço exclusivo — Samba (T-EXT) — scripts `prova_samba.sh` e `experimento_smb.sh`
 | ID | Passos | Esperado | Obtido | Versão | Situação |
 |---|---|---|---|---|---|
-| T-EXT-01 | P1 ana grava; P2 bruno lê; N1 bruno grava; N2 carla lista; N3 senha errada; Q1 ana 7 MiB (> soft); Q2 + 6 MiB (> hard 10) | P1, P2, Q1 permitidos; N1, N2, N3, Q2 negados | todos conforme; Q2 = `NT_STATUS_DISK_FULL` | 3.0.x | ✅ |
+| T-EXT-01 | P1 ana grava; P2 bruno lê; N1 bruno grava; N2 carla lista; N3 senha errada; Q1 ana 7 MiB (> soft); Q2 + 6 MiB (> hard 10) | P1, P2, Q1 permitidos; N1, N2, N3, Q2 negados | todos conforme; N1/N2 `ACCESS_DENIED`, N3 `LOGON_FAILURE`, Q2 `DISK_FULL`; integridade OK | 3.0.x | ✅ |
 | T-EXT-02 | falha controlada → diagnóstico → correção → reteste | recuperação reproduzível | ver roteiro na [§4](#pendências) | — | ⏳ |
-| T-EXT-03 | experimento N = 1, 2, 4, 8 × criptografia off/required | vazão e falhas registradas | ver [08](08-servico-exclusivo.md) | 3.0.x | ✅ (CSV a anexar) |
+| T-EXT-03 | experimento N = 1, 2, 4, 8 × criptografia off/required | vazão e falhas registradas | 48 rodadas, 0 falhas; escrita satura em ~240 MiB/s a partir de N = 4; `required` com N = 8: 32 MiB/s (−87%) — ver [08](08-servico-exclusivo.md) | 3.0.x | ✅ |
 
 ### Transversais
 | ID | Passos | Esperado | Obtido | Situação |
@@ -93,9 +93,9 @@ Legenda: ✅ aprovado · ❌ reprovado (defeito aberto) · 🔁 reprovado e apro
 
 | Item | O que falta | Como fazer |
 |---|---|---|
+| P-SMB-01 | o compartilhamento `compartilhado` (herdado da N1) aparece na listagem | no Debian: `testparm -s --section-name=compartilhado 2>/dev/null`; se não tiver `valid users`, remover ou restringir e registrar |
 | T-EXT-02 | falha controlada do Samba com recuperação | (1) no Ubuntu, `prova_samba.sh` OK; (2) console: Samba → **Parar**; (3) no Ubuntu, repetir → `NT_STATUS_CONNECTION_REFUSED` (diagnóstico: painel mostra smbd inativo, logs); (4) console: **Iniciar**; (5) `prova_samba.sh` → todos conforme. Variante de configuração: restaurar uma versão anterior do Samba e voltar |
 | T-AUD | captura da auditoria depois de sair e entrar | aplicar qualquer configuração, sair, entrar, Auditoria → filtrar pela correlação |
 | T-SEG | captura do Leitor recusado | entrar como `leitor`, tentar uma ação (por exemplo, Parar um serviço) → aviso 403; ver na auditoria como Admin |
 | T-DEP | reprodução em diretório limpo | ver [07 §6](07-implantacao-operacao.md#6-evidência-de-reprodução) |
 | T-BASE-08 | upload pelo painel com conferência de hash | Visão geral → enviar um arquivo pelo FTP → conferir os três SHA-256 iguais |
-| T-EXT-03 | CSV completo do experimento | copiar o `experimento-smb-*.csv` (caminho mostrado no fim do script) do Ubuntu para `evidencias/samba/` |

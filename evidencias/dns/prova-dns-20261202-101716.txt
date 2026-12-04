@@ -1,0 +1,22 @@
+PROVA DNS - cliente real servidor-teste 192.168.100.20/24  2026-12-02T10:17:16+00:00
+
+=== 1. Servidor DNS respondendo (dig @192.168.100.10)
+site.empresa.test.	300	IN	A	192.168.100.10
+empresa.test.		300	IN	MX	10 mail.empresa.test.
+10.100.168.192.in-addr.arpa. 300 IN	PTR	servidor.empresa.test.
+--- por TCP:
+site.empresa.test.	300	IN	A	192.168.100.10
+;; SERVER: 192.168.100.10#53(192.168.100.10) (TCP)
+
+=== 2. Resolvedor normal do sistema (sem @servidor) e acesso ao site por nome
+entradas empresa.test em /etc/hosts: 0
+192.168.100.10  site.empresa.test
+HTTP 200 de http://site.empresa.test/
+
+=== 3. Resposta negativa (NXDOMAIN no cabecalho)
+;; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 40257
+;; SERVER: 192.168.100.10#53(192.168.100.10) (UDP)
+
+=== 4. Alteracao feita pelo console
+serial agora: 2026120200
+resolvedor do sistema ainda nao ve demo (cache?)

@@ -1,0 +1,22 @@
+PROVA SAMBA (opcao 9) - cliente real
+data: 2026-12-02T09:14:10+00:00  cliente: servidor-teste 192.168.100.20/24  servidor: 192.168.100.10
+smbclient: Version 4.23.6-Ubuntu-4.23.6+dfsg-1ubuntu2.2
+--- compartilhamentos anunciados (anonimo, so listagem)
+	print$          Disk      Printer Drivers
+	compartilhado   Disk      
+	carga           Disk      
+	cargacripto     Disk      
+	projetos        Disk      Pasta do projeto
+	nobody          Disk      Home Directories
+--- casos
+P1   ana (grupo smb-projetos) grava arquivo                  esperado=PERMITIDO obtido=PERMITIDO OK 
+P2   bruno (somente leitura) lista e le o arquivo da ana     esperado=PERMITIDO obtido=PERMITIDO OK 
+N1   bruno (somente leitura) tenta gravar                    esperado=NEGADO    obtido=NEGADO    OK NT_STATUS_ACCESS_DENIED 
+N2   carla (sem permissao) tenta listar                      esperado=NEGADO    obtido=NEGADO    OK NT_STATUS_ACCESS_DENIED 
+N3   ana com senha errada                                    esperado=NEGADO    obtido=NEGADO    OK NT_STATUS_LOGON_FAILURE 
+     integridade: conteudo lido pelo bruno == gravado pela ana (OK)
+--- cotas da ana (flexivel 5 MiB, rigida 10 MiB)
+Q1   ana grava 7 MiB (passa da cota flexivel, abaixo da rigida) esperado=PERMITIDO obtido=PERMITIDO OK 
+     -> agora o console mostra a ana 'acima da cota flexivel' (aba Usuarios, grupos e cotas)
+Q2   ana grava mais 6 MiB (total 13 MiB > cota rigida 10)    esperado=NEGADO    obtido=NEGADO    OK NT_STATUS_DISK_FULL 
+--- limpeza (remove os arquivos de cota; mantem prova-ana)

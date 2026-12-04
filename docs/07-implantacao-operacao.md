@@ -18,7 +18,7 @@ Convenção: cada bloco indica **[máquina · usuário]**.
 **[Debian · pedro]**
 ```bash
 sudo apt-get install -y git
-git clone https://github.com/<usuario>/console-n2-redes2.git console-n2
+git clone https://github.com/pedrolucasvilq-ux/console-n2-redes2.git console-n2
 cd console-n2
 git checkout v3.4.2            # tag de avaliação; conferir com: git describe --tags
 sudo bash deploy/setup.sh

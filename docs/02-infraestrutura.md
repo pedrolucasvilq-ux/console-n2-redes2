@@ -46,7 +46,7 @@
 ### MACs relevantes (conferir)
 | VM | Adaptador | MAC | Por que importa |
 |---|---|---|---|
-| Ubuntu 1 | 1 (lab) | *(preencher com a seção 7)* | chave da reserva DHCP → 192.168.100.20 |
+| Ubuntu 1 | 1 (lab) | `08:00:27:2d:dd:fb` | chave da reserva DHCP → 192.168.100.20 |
 | Debian 1 | 2 (lab) | *(preencher)* | origem do DHCP; usado em `tcpdump` |
 | Instâncias | 1 | gerado pelo VirtualBox no clone | o worker obtém o IP pela concessão Kea desse MAC |
 
@@ -122,12 +122,12 @@ flowchart LR
 
 ## 6. Migração do cliente para DHCP e reversão
 
-### Migração (feita em 02/12/2026, v3.2.0)
+### Migração (feita em 02/12/2026, v3.2.0; evidências em `evidencias/dhcp/`)
 1. **Console (Admin):** em DHCP, *Ativar* o escopo na `enp0s8` (pool .100–.150, DNS .10, sem gateway).
 2. **Console:** criar a reserva `MAC do Ubuntu → 192.168.100.20`, hostname `servidor-teste`.
 3. **Ubuntu (vboxuser):** trocar a conexão para automática:
    ```bash
-   nmcli con show                       # identificar a conexao ativa (ex.: netplan-enp0s3)
+   nmcli con show                       # conexao ativa: lab-static em 02/12 (apos reiniciar apareceu netplan-enp0s3)
    sudo nmcli con mod "<conexao>" ipv4.method auto ipv4.addresses "" ipv4.gateway "" ipv4.dns ""
    sudo nmcli con up "<conexao>"
    ip -4 addr show enp0s3; resolvectl status enp0s3

@@ -35,13 +35,13 @@ Execução no Ubuntu: `bash prova_samba.sh`.
 |---|---|---|---|
 | P1 | ana (grupo) grava | permitido | permitido |
 | P2 | bruno (leitura) lista e lê o arquivo da ana | permitido | permitido |
-| N1 | bruno tenta gravar | negado | negado |
-| N2 | carla (sem permissão) lista | negado | negado |
-| N3 | ana com senha errada | negado | negado |
+| N1 | bruno tenta gravar | negado | `NT_STATUS_ACCESS_DENIED` |
+| N2 | carla (sem permissão) lista | negado | `NT_STATUS_ACCESS_DENIED` |
+| N3 | ana com senha errada | negado | `NT_STATUS_LOGON_FAILURE` |
 | Q1 | ana grava 7 MiB (acima da cota soft de 5, abaixo da hard de 10) | permitido | permitido |
 | Q2 | ana grava mais 6 MiB (13 > 10) | negado | `NT_STATUS_DISK_FULL` |
 
-O script termina com "todos os casos conforme o esperado". A auditoria do console registra as operações,
+Os códigos obtidos foram: N1 e N2 `NT_STATUS_ACCESS_DENIED`, N3 `NT_STATUS_LOGON_FAILURE`, Q2 `NT_STATUS_DISK_FULL`. Também se comprovou a integridade: o conteúdo lido pelo bruno é igual ao gravado pela ana. Saída completa: [`evidencias/samba/prova-samba-20261202-091410.txt`](../evidencias/samba/prova-samba-20261202-091410.txt). A auditoria do console registra as operações,
 e o `full_audit` registra as conexões e as falhas.
 
 ## 4. Experimento: leitura e escrita concorrentes (T-EXT-03)
@@ -62,38 +62,51 @@ limitada pelo disco virtual e pela CPU das VMs. Exigir criptografia SMB3 (`smb e
 | Métricas | tempo de parede da rodada; vazão agregada = N × 32 MiB / tempo (MiB/s); falhas |
 | Observação durante o teste | CPU e memória do Debian na Visão geral do console |
 | Reprodução | `bash tests/ubuntu/experimento_smb.sh` (gera `~/evidencias/experimento-smb-<data>.csv`) |
+| Versões | `smbclient` 4.23.6 (Ubuntu); servidor com o console v3.0.x |
 
-### Resultados registrados (médias de vazão agregada, MiB/s)
+### Resultados
 
-| Clientes (N) | Escrita, sem criptografia | Escrita, criptografia exigida |
-|---|---|---|
-| 1 | 186 | *(CSV)* |
-| 2 | 238 | *(CSV)* |
-| 4 | 241 | *(CSV)* |
-| 8 | 177 | **42** |
+Dados completos: [`evidencias/samba/experimento-smb-20261202-092002.csv`](../evidencias/samba/experimento-smb-20261202-092002.csv)
+(48 rodadas, executado em 02/12/2026 às 09:20 UTC, **0 falhas de transferência**).
 
-> A tabela completa, com leitura, todas as repetições e as falhas, está no CSV
-> `evidencias/samba/experimento-smb-*.csv` **(pendente de anexar)**. Os números acima foram os
-> registrados na execução e serão conferidos contra o CSV.
+![Vazão agregada do Samba por número de clientes](img/experimento-smb.png)
+
+Vazão agregada em MiB/s. Mediana de 3 repetições, com mínimo e máximo entre parênteses:
+
+| N | Escrita, off | Escrita, required | Leitura, off | Leitura, required |
+|---|---|---|---|---|
+| 1 | **188** (176–193) | **155** (15–172) | **262** (221–271) | **227** (213–246) |
+| 2 | **219** (210–284) | **217** (189–251) | **306** (292–311) | **291** (274–296) |
+| 4 | **244** (207–273) | **247** (45–255) | **292** (220–388) | **318** (318–333) |
+| 8 | **242** (22–266) | **32** (26–68) | **384** (359–396) | **363** (350–374) |
+
+**Por que a mediana.** Algumas rodadas tiveram uma parada de vários segundos. Exemplos: escrita off com
+N = 8, repetição 3, que levou 11,5 s contra cerca de 1 s nas outras; e required com N = 1, repetição 3,
+que levou 2,1 s contra 0,2 s. A média é muito sensível a esses casos. A média da escrita off com N = 8
+dá 177 MiB/s, mas a mediana é 242. A primeira leitura deste experimento usou a média e concluiu,
+**erradamente**, que a vazão "caía" com 8 clientes. Com os dados completos, essa conclusão foi corrigida.
 
 ### Análise
-- **Saturação confirmada.** A escrita sobe de 186 para 238 MiB/s com 2 clientes (+28%, longe de dobrar) e para em 241 MiB/s com 4. Com 8, **cai** para 177 MiB/s. A partir de 2–4 clientes, o gargalo deixa de ser o cliente e passa a ser o servidor: o disco virtual e as 2 vCPUs do Debian, que atendem um processo `smbd` por sessão. Com 8, a contenção piora a vazão total.
-- **Custo da criptografia.** Com 8 clientes, exigir SMB3 reduziu a escrita de 177 para 42 MiB/s, uma queda de cerca de 76%. A cifragem AES consome CPU do servidor, que já estava saturada. Isso confirma a segunda parte da hipótese, com efeito bem maior que o esperado.
-- **Leitura.** Os arquivos recém-gravados foram servidos do cache de páginas do Debian. Por isso, a leitura mede principalmente rede e CPU, não o disco. Ela não serve para comparar o disco e é registrada como limitação do método.
-- **Variância alta** entre repetições: as VMs dividem o mesmo host físico com o Windows e entre si. Os resultados valem para comparar condições dentro deste ambiente, não como desempenho absoluto de um servidor real.
-- **Falhas:** nenhuma falha de transferência foi registrada nos níveis testados (conferir no CSV).
+- **Saturação confirmada.** Sem criptografia, a escrita vai de 188 (N = 1) para 219 (N = 2) e 244 MiB/s (N = 4), e fica em 242 com N = 8. Dobrar os clientes de 1 para 2 rendeu só +16%, e de 4 para 8 não rendeu nada. A partir de cerca de 4 clientes, o gargalo é o servidor (2 vCPUs, um `smbd` por sessão, disco virtual), e não o cliente.
+- **Criptografia: sem custo visível até 4 clientes, colapso com 8.** Com N ≤ 4, as medianas com e sem `required` ficam dentro da variação uma da outra (por exemplo, 247 × 244 com N = 4). Com N = 8, a escrita cifrada cai para **32 MiB/s, −87%** em relação a 242, e isso aconteceu **nas 3 repetições** (26 a 68). Sem criptografia, só 1 em 3. A hipótese "a criptografia reduz a vazão, mais na escrita" se confirma **só sob carga alta**. Com pouca carga, este ambiente não mostra diferença mensurável.
+- **Causa provável das paradas** (inferência, não medida diretamente): cada rodada de escrita com N = 8 manda 256 MiB. As escritas rápidas iniciais (~190 MiB/s, acima do esperado para um disco virtual) indicam que os dados entram primeiro no cache de páginas do Debian. Quando o volume de páginas sujas passa do limite do kernel, as gravações esperam a descarga para o disco loop, e isso aparece como uma parada de segundos. Com a criptografia exigida, o servidor ainda gasta CPU com AES em 8 sessões nas mesmas 2 vCPUs, e a parada passa a acontecer em todas as repetições. Para confirmar, seria preciso repetir com `vmstat 1` no Debian, observando as colunas `wa` e `bo`.
+- **Leitura.** A leitura cresce até N = 8 (384 MiB/s) e a criptografia custa pouco (−5% a −13% nas medianas). Os arquivos lidos tinham acabado de ser gravados, então vieram do cache de RAM do servidor. O resultado mede rede virtual e CPU, não o disco. Isso é uma limitação do método.
+- **Precisão.** Cada rodada com N = 1 dura cerca de 0,15 s. Com tempos tão curtos, o relógio e o início das sessões pesam no resultado, o que explica parte da variação. Os números servem para comparar as condições entre si neste ambiente, não como desempenho absoluto de um servidor real.
 
 ### Limites observados e recomendações
-1. Neste servidor (2 vCPU), o ponto ótimo é de 2 a 4 clientes simultâneos fazendo escrita pesada.
-2. Use `smb encrypt = required` só nas pastas que precisam. Para uso geral, `desired` (o padrão do console) cifra quando o cliente suporta, sem obrigar.
-3. Para medir leitura de disco, use arquivos maiores que a RAM do servidor ou limpe o cache entre as rodadas (`echo 3 > /proc/sys/vm/drop_caches`). Isso fica como trabalho futuro.
+1. Neste servidor (2 vCPU), a escrita satura em **~240 MiB/s a partir de 4 clientes simultâneos**.
+2. `smb encrypt = required` é seguro até cerca de 4 escritores simultâneos. Acima disso, o desempenho de escrita cai a ~1/8. Use `required` só nas pastas que precisam e `desired` (o padrão do console) nas outras, ou dê mais vCPUs ao servidor.
+3. Trabalho futuro: arquivos de 256 MiB ou mais e 5 repetições, para reduzir o ruído; `drop_caches` entre as rodadas para medir a leitura de disco; `vmstat` durante as rodadas para confirmar a causa das paradas.
 
 ### Achado de segurança
 Durante os testes, a **listagem anônima** de compartilhamentos (`smbclient -L //192.168.100.10 -N`)
 continuou respondendo. A causa é a configuração herdada do `smb.conf` original: `map to guest = bad
 user` e a seção `[homes]`. O **acesso** aos compartilhamentos do console continua negado sem
-credencial (caso N2/N3), mas os nomes ficam visíveis. Correção proposta, ainda não aplicada para não
-alterar a base da N1 sem registro: `map to guest = never` e remover `[homes]` se não for usado.
+credencial (caso N2/N3), mas os nomes ficam visíveis. A listagem de 02/12 mostra `print$`, `compartilhado`, `carga`, `cargacripto`, `projetos` e `nobody`
+(a seção `[homes]` mapeada para o convidado). O compartilhamento **`compartilhado`** não foi criado pelo
+console. Ele vem da base da N1, e suas permissões precisam ser conferidas (pendência P-SMB-01 em
+[06](06-testes.md#4-pendências)). Correção proposta, ainda não aplicada para não alterar a base da N1
+sem registro: `map to guest = never` e remover `[homes]` se não for usado.
 
 ## 5. Falha controlada e recuperação (T-EXT-02)
 Roteiro em [06 § Pendências](06-testes.md#4-pendências). Resultado a registrar em `evidencias/samba/`.

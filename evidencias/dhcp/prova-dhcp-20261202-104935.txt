@@ -1,0 +1,77 @@
+PROVA DHCP - cliente servidor-teste
+
+=== 1. Estado atual (deve ser .20 pela reserva)
+--- 2026-12-02T10:49:35+00:00  conexao=lab-static  MAC=08:00:27:2d:dd:fb
+enp0s3           UP             192.168.100.20/24 
+rota: 192.168.100.0/24 dev enp0s3 proto kernel scope link src 192.168.100.20 metric 100 ;
+metodo: auto
+DHCP4.OPTION[2]:                        dhcp_lease_time = 600
+DHCP4.OPTION[3]:                        dhcp_server_identifier = 192.168.100.10
+DHCP4.OPTION[4]:                        domain_name = empresa.test
+DHCP4.OPTION[5]:                        domain_name_servers = 192.168.100.10
+DHCP4.OPTION[7]:                        expiry = 1796209035
+DHCP4.OPTION[9]:                        ip_address = 192.168.100.20
+DHCP4.OPTION[11]:                       requested_domain_name = 1
+DHCP4.OPTION[12]:                       requested_domain_name_servers = 1
+DHCP4.OPTION[22]:                       requested_routers = 1
+Current DNS Server: 192.168.100.10
+       DNS Servers: 192.168.100.10
+        DNS Domain: empresa.test
+resolve site: 192.168.100.10  site.empresa.test
+
+=== 2. Reserva removida, SEM renovar: a concessao continua (.20) ate o cliente pedir de novo
+--- 2026-12-02T10:51:02+00:00  conexao=lab-static  MAC=08:00:27:2d:dd:fb
+enp0s3           UP             192.168.100.20/24 
+rota: 192.168.100.0/24 dev enp0s3 proto kernel scope link src 192.168.100.20 metric 100 ;
+metodo: auto
+DHCP4.OPTION[2]:                        dhcp_lease_time = 600
+DHCP4.OPTION[3]:                        dhcp_server_identifier = 192.168.100.10
+DHCP4.OPTION[4]:                        domain_name = empresa.test
+DHCP4.OPTION[5]:                        domain_name_servers = 192.168.100.10
+DHCP4.OPTION[7]:                        expiry = 1796209185
+DHCP4.OPTION[9]:                        ip_address = 192.168.100.20
+DHCP4.OPTION[11]:                       requested_domain_name = 1
+DHCP4.OPTION[12]:                       requested_domain_name_servers = 1
+DHCP4.OPTION[22]:                       requested_routers = 1
+Current DNS Server: 192.168.100.10
+       DNS Servers: 192.168.100.10
+        DNS Domain: empresa.test
+resolve site: 192.168.100.10  site.empresa.test
+
+=== 3. Depois de renovar: sem reserva, recebe IP da faixa dinamica (.100-.150)
+--- 2026-12-02T10:54:02+00:00  conexao=lab-static  MAC=08:00:27:2d:dd:fb
+enp0s3           UP             192.168.100.100/24 
+rota: 192.168.100.0/24 dev enp0s3 proto kernel scope link src 192.168.100.100 metric 100 ;
+metodo: auto
+DHCP4.OPTION[2]:                        dhcp_lease_time = 600
+DHCP4.OPTION[3]:                        dhcp_server_identifier = 192.168.100.10
+DHCP4.OPTION[4]:                        domain_name = empresa.test
+DHCP4.OPTION[5]:                        domain_name_servers = 192.168.100.10
+DHCP4.OPTION[7]:                        expiry = 1796209438
+DHCP4.OPTION[9]:                        ip_address = 192.168.100.100
+DHCP4.OPTION[11]:                       requested_domain_name = 1
+DHCP4.OPTION[12]:                       requested_domain_name_servers = 1
+DHCP4.OPTION[22]:                       requested_routers = 1
+Current DNS Server: 192.168.100.10
+       DNS Servers: 192.168.100.10
+        DNS Domain: empresa.test
+resolve site: 192.168.100.10  site.empresa.test
+
+=== 4. Reserva restaurada + renovacao: volta a .20
+--- 2026-12-02T10:54:54+00:00  conexao=lab-static  MAC=08:00:27:2d:dd:fb
+enp0s3           UP             192.168.100.20/24 
+rota: 192.168.100.0/24 dev enp0s3 proto kernel scope link src 192.168.100.20 metric 100 ;
+metodo: auto
+DHCP4.OPTION[2]:                        dhcp_lease_time = 600
+DHCP4.OPTION[3]:                        dhcp_server_identifier = 192.168.100.10
+DHCP4.OPTION[4]:                        domain_name = empresa.test
+DHCP4.OPTION[5]:                        domain_name_servers = 192.168.100.10
+DHCP4.OPTION[7]:                        expiry = 1796209491
+DHCP4.OPTION[9]:                        ip_address = 192.168.100.20
+DHCP4.OPTION[11]:                       requested_domain_name = 1
+DHCP4.OPTION[12]:                       requested_domain_name_servers = 1
+DHCP4.OPTION[22]:                       requested_routers = 1
+Current DNS Server: 192.168.100.10
+       DNS Servers: 192.168.100.10
+        DNS Domain: empresa.test
+resolve site: 192.168.100.10  site.empresa.test

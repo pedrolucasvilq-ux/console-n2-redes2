@@ -1,0 +1,6 @@
+ipv4.method:                            manual
+ipv4.dns:                               192.168.100.10
+ipv4.dns-search:                        empresa.test
+ipv4.addresses:                         192.168.100.20/24
+ipv4.gateway:                           --
+ipv4.ignore-auto-dns:                   yes
