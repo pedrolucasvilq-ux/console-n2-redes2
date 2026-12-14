@@ -11,3 +11,5 @@
 | T-VDI-04b-vm-ausente-no-virtualbox | T-VDI-04 | 04/12 | `VBoxManage list vms` | a VM já não existia; com o agente corrigido (404), a exclusão foi concluída |
 | T-VDI-04c-operador-p2-nao-autorizado-sem-instancia-alheia | T-VDI-04 | 3.4.4, 14/12 | operador abre o laboratório | P2 "não autorizado"; nenhuma instância (a do admin não aparece) |
 | T-VDI-04d-excluida-tarefa58-D10-acesso-ainda-visivel | T-VDI-04 | 3.4.4, 14/12 | admin exclui | tarefa #58 em 2,3 s; lista vazia; quadro de acesso ainda visível → D-10 (senha tarjada) |
+| T-VDI-04e-reteste-D10-excluida-sem-dados-acesso | D-10 | 3.4.5, 14/12 | P1 → Acessar → Excluir | tarefa #60 concluída (2,6 s); o quadro de acesso sumiu |
+| T-VDI-04f-virtualbox-so-vms-do-projeto | T-VDI-04 | 14/12 | `VBoxManage list vms` | só Debian 1, Ubuntu 1 e BASE-LAB-DEBIAN: a exclusão removeu a instância e preservou a base |
