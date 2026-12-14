@@ -1,6 +1,6 @@
 # 09 — Roteiro da apresentação (10 minutos)
 
-Versão apresentada: aplicação 3.4.4, tag de avaliação **`entrega-n2`** (conferir o hash com `git rev-parse --short entrega-n2`).
+Versão apresentada: aplicação 3.4.5, tag de avaliação **`entrega-n2`** (conferir o hash com `git rev-parse --short entrega-n2`).
 
 ## Preparação (antes de entrar na sala; nada de instalar durante a apresentação)
 

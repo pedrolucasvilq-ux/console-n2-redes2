@@ -10,7 +10,7 @@ Cada uma indica a versão, o ambiente, a ação e o resultado.
 ## 1. Testes automatizados (DEV)
 
 ```bash
-python3 -m pytest -q tests        # v3.4.4: 83 aprovados, 1 ignorado
+python3 -m pytest -q tests        # v3.4.5: 83 aprovados, 1 ignorado
 ```
 
 | Arquivo | Cobre |
@@ -56,10 +56,10 @@ Legenda: ✅ aprovado · ❌ reprovado (defeito aberto) · 🔁 reprovado e apro
 ### Laboratório virtual (T-VDI)
 | ID | Passos | Esperado | Obtido | Versão | Situação |
 |---|---|---|---|---|---|
-| T-VDI-01 | Admin solicita P1 e P2; acessa por Remmina; executa tarefa no desktop | UUID/dono/senha próprios; desktop funcional | criação em 35–46 s; prontidão P1 31 s, P2 41,4 s; RDP OK; arquivo persistiu depois de desligar/iniciar | 3.3.0–3.4.0 | ✅ |
-| T-VDI-02 | repetir solicitação; exceder cota; exceder capacidade | sem VM duplicada; recusa | segunda instância → "Cota excedida"; repetição pela mesma chave coberta pelo pytest | 3.3.0 | ✅ |
+| T-VDI-01 | Admin solicita P1 e P2; acessa por Remmina; executa tarefa no desktop | UUID/dono/senha próprios; desktop funcional | criação em 35–46 s; prontidão P1 31 s, P2 41,4 s; RDP OK; arquivo persistiu depois de desligar/iniciar (3.3.0–3.4.0). **Reexecução em 14/12 (v3.4.4):** `lab-admin-006`, tarefa #57 em 40,9 s, prontidão 36,2 s, IP .100 pela concessão; RDP pelo Remmina com terminal em `aluno@lab-admin-006` (hostname próprio); RAM livre do host 4855 → 3982 MiB | 3.3.0–3.4.4 | ✅ |
+| T-VDI-02 | repetir solicitação; exceder cota; exceder capacidade | sem VM duplicada; recusa | segunda instância → "Cota excedida: no máximo 1 instância(s) por usuário", sem reserva nova (14/12); repetição pela mesma chave coberta pelo pytest | 3.3.0–3.4.4 | ✅ |
 | T-VDI-03 | interromper o agente durante uma operação e retomar | reconciliação; parciais tratados; auditoria preservada | tarefa "desconhecido" → reconciliada depois de religar o agente | 3.3.0 | ✅ |
-| T-VDI-04 | Operador pede P2; Operador tenta instância de outro; dono exclui | 403 "não autorizado"; exclusão preserva base e VMs do projeto | P2 recusado; exclusão OK. A VM já removida do host dava 403 → **D-04**, corrigido para 404 → exclusão concluída | 3.4.0 | 🔁 |
+| T-VDI-04 | Operador pede P2; Operador tenta instância de outro; dono exclui | 403 "não autorizado"; exclusão preserva base e VMs do projeto | P2 recusado; exclusão OK. A VM já removida do host dava 403 → **D-04**, corrigido para 404 → exclusão concluída (3.4.0). 14/12: operador vê P2 "não autorizado" e "Instâncias (somente as suas): nenhuma"; exclusão pelo dono, tarefa #58 em 2,3 s. Os dados de acesso (com a senha) continuavam na tela depois da exclusão → **D-10**, corrigido na 3.4.5 | 3.4.0–3.4.5 | 🔁 |
 | T-VDI-05 | medir consumo | RAM livre do host | sem instâncias 2078 MiB; P1 com sessão 799 MiB; P2 ociosa 1124 MiB | 3.4.0 | ✅ |
 
 ### Serviço exclusivo — Samba (T-EXT) — scripts `prova_samba.sh` e `experimento_smb.sh`
@@ -88,6 +88,7 @@ Legenda: ✅ aprovado · ❌ reprovado (defeito aberto) · 🔁 reprovado e apro
 | D-06 | T-BASE-03 | "Iniciar" SSH falhava com o sshd parado | systemd remove `/run/sshd` ao parar; `sshd -t` exige o diretório | `preparar_sshd()` recria antes de validar | 3.4.1 |
 | D-07 | T-BASE-06 | listar FTP → `501 Option not understood` | `ftplib.mlsd` envia `OPTS MLST`, que o vsftpd não implementa | NLST + SIZE + MDTM; teste automatizado | 3.4.2 |
 | D-09 | T-SEG (04/12) | página da base como Leitor: todos os serviços "desconhecido", coleta de 32 s, DESATUALIZADO | com o agente do Windows inacessível, a coleta do laboratório esperava até 40 s por tentativa no mesmo laço das outras coletas | coleta do laboratório com timeout de 6 s e espera crescente (30 s → 300 s) enquanto o agente falhar; teste automatizado (3.4.3). A falha passou a ser registrada no journal do worker, porque antes ia só para o banco (3.4.4). Diagnóstico: `curl` do Debian para o agente desligado ficou 38 s sem resposta (pacotes descartados pelo Windows). O mesmo atraso aparece na auditoria das tarefas do Samba antes da correção: 32–37 s entre *solicitada* e *concluída*, com execução de ~95 ms. As tarefas também esperavam o laço preso | 3.4.3–3.4.4 |
+| D-10 | T-VDI-04 (14/12) | depois de excluir a instância, o quadro "Dados de acesso" com a senha continuava visível | a página não limpava o quadro quando a instância deixava de estar disponível | `lab.js` guarda qual instância está com o acesso aberto e limpa o quadro quando ela é excluída, desligada ou recebe uma ação | 3.4.5 |
 | D-08 | T-DNS-01 | o script de teste removia `seusite.com` do `/etc/hosts` do Ubuntu | `sed` apagava a linha inteira do IP | linha restaurada manualmente (`echo "192.168.100.10 seusite.com" \| sudo tee -a /etc/hosts`) | script de teste |
 
 ## 4. Pendências

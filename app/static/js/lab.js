@@ -1,13 +1,21 @@
 'use strict';
 const $ = id => document.getElementById(id);
 let ESTADO = null;
+let ACESSO_ID = null;   // instancia cujos dados de acesso estao na tela
 const ROTULO = { solicitada: 'solicitada', em_criacao: 'em criação', iniciando: 'iniciando', disponivel: 'disponível',
   desligada: 'desligada', falha: 'falha', em_exclusao: 'em exclusão' };
 const COR = { disponivel: 'ativo', desligada: 'inativo', falha: 'falha', em_criacao: 'desconhecido', iniciando: 'desconhecido',
   solicitada: 'desconhecido', em_exclusao: 'desconhecido' };
 
+function limparAcesso() { ACESSO_ID = null; $('acessoBox').innerHTML = ''; }
+
 function render() {
   const e = ESTADO, c = e.coleta, desat = c.desatualizado;
+  // D-10: a senha nao fica na tela se a instancia deixou de estar disponivel (excluida, desligada, em acao)
+  if (ACESSO_ID !== null) {
+    const ai = e.instancias.find(x => String(x.id) === String(ACESSO_ID));
+    if (!ai || ai.estado !== 'disponivel' || ai.tarefa_aberta) limparAcesso();
+  }
   $('cartoesLab').classList.toggle('desatualizado', desat);
   $('capMem').textContent = `${e.reservado.memoria_mb} / ${e.capacidade.memoria_mb} MiB`;
   $('capCpu').textContent = `${e.reservado.cpus} / ${e.capacidade.cpus} vCPU reservadas (política, não consumo)`;
@@ -65,6 +73,7 @@ const CONSEQ = {
 async function acao(tipo, id) {
   const i = ESTADO.instancias.find(x => String(x.id) === String(id));
   if (!confirmarAcao(`Laboratório virtual • ${i.nome}`, CONSEQ[tipo][0], CONSEQ[tipo][1])) return;
+  if (String(id) === String(ACESSO_ID)) limparAcesso();
   const r = await api(`/api/lab/instancias/${id}/${tipo}`, { metodo: 'POST', dados: { chave: novaChave() } });
   if (!r.ok) return avisoResposta('acaoResult', r);
   acompanharTarefa(r.corpo.tarefa, 'acaoResult', () => atualizar());
@@ -74,6 +83,7 @@ async function acesso(id) {
   const r = await api(`/api/lab/instancias/${id}/acesso`, { metodo: 'POST', dados: {} });
   if (!r.ok) return avisoResposta('acessoBox', r);
   const a = r.corpo;
+  ACESSO_ID = id;
   $('acessoBox').innerHTML = `<div class="alert alert-success"><strong>Dados de acesso (RDP)</strong><br>
     Endereço: <code>${esc(a.endereco)}:${a.porta}</code> • Usuário: <code>${esc(a.usuario)}</code> • Senha: <code>${esc(a.senha)}</code><br>
     No Ubuntu: <code>${esc(a.cliente)}</code> (ou abra o Remmina, protocolo RDP).<div class="fonte">A liberação foi registrada na auditoria (sem a senha).</div></div>`;
