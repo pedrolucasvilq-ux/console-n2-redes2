@@ -74,7 +74,7 @@ Legenda: ✅ aprovado · ❌ reprovado (defeito aberto) · 🔁 reprovado e apro
 |---|---|---|---|---|
 | T-SEG | Leitor (sem botões de ação na interface) envia `POST /api/base/servico` direto pelo console do navegador, com sessão e CSRF válidos; Operador tenta P2 | 403 + auditoria "recusada" sem segredo; serviço inalterado | Leitor: **403** "Ação não autorizada para o seu perfil." e auditoria `recusada` ("perfil Leitor sem operar"); menu sem Auditoria/Usuários; Operador P2 recusado; pytest ✅ (v3.4.4, 04/12) | ✅ |
 | T-AUD | operações (Samba, recusa do Leitor), logout, login, consultar Auditoria | trilha consultável e ligada ao resultado pela correlação | depois do logout (18:53:36) e login (18:53:45), a recusa do Leitor (18:52:17) continua listada; filtro `samba`: cada `servico_start/stop` **solicitada** e o `samba.servico` **concluída** compartilham a correlação (por exemplo, `3b50c653b013`) | ✅ |
-| T-DEP | implantar a partir de clone limpo seguindo [07](07-implantacao-operacao.md) | dependências, migrações e `/saude` reproduzidos | — | ⏳ |
+| T-DEP | clone completo da VM Debian (`Debian-reproducao`, rede `lab-repro`), console removido; `git clone` do repositório → `git checkout v3.4.5` → `deploy/setup.sh` → `/saude` → pytest no clone | dependências, migrações, serviços e saúde reproduzidos | setup 10/10; `console-web` e `console-worker` ativos; `/saude` versão 3.4.5, banco ok, worker_ok, coleta 2,1 s; smbd, named e kea ativos; pytest **84 passed** (no Debian o teste que depende de binários do sistema também roda) | ✅ |
 
 ## 3. Defeitos encontrados
 
@@ -93,6 +93,5 @@ Legenda: ✅ aprovado · ❌ reprovado (defeito aberto) · 🔁 reprovado e apro
 
 ## 4. Pendências
 
-| Item | O que falta | Como fazer |
-|---|---|---|
-| T-DEP | reprodução em diretório limpo | ver [07 §6](07-implantacao-operacao.md#6-evidência-de-reprodução) |
+Nenhuma pendência de teste em 14/12/2026: todos os testes de aceitação estão aprovados e com evidência.
+As limitações conhecidas, que não são defeitos abertos, estão no [README](../README.md#limitações-e-pendências).

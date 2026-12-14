@@ -112,18 +112,27 @@ sudo chmod -R go-rwx /root/backup-console
 4. **Configurações dos serviços:** restaure pela própria interface (*Versões → restaurar*), que valida
    antes de aplicar. Pelo backup, use `tar xzf etc.tgz -C /` seguido do reload do serviço.
 
-## 6. Evidência de reprodução
+## 6. Evidência de reprodução (T-DEP, 14/12/2026)
 
-Procedimento para T-DEP. Ainda não executado; o resultado será registrado em `evidencias/deploy/`.
+| Item | Execução |
+|---|---|
+| Máquina | `Debian-reproducao`: clone completo (`VBoxManage clonevm --mode machine`) da VM `Debian 1`, com o adaptador 2 movido para a rede interna isolada `lab-repro`. A VM original ficou desligada durante o teste (mesmo IP host-only) |
+| Limpeza | `systemctl disable --now console-web console-worker`; remoção de `/opt/console-n2`, `/etc/console-n2`, `/var/lib/console-n2`, sudoers, `/usr/local/sbin/console-*` e unidades systemd. Conferido: `/etc/console-n2` inexistente |
+| Código | o repositório chegou por um *git bundle* completo (cópia fiel do GitHub privado, com histórico e tags): `git clone console-n2-completo.bundle` → `git checkout v3.4.5` |
+| Instalação | `sudo bash deploy/setup.sh 2>&1 \| tee ~/setup.log`: passos 1 a 10 concluídos |
+| Resultado | `console-web` e `console-worker` ativos; `/saude` → `{"aplicacao":"ok","banco":"ok","versao":"3.4.5","worker_ok":true,"worker_ultima_coleta_s":2.1}`; `smbd`, `named` e `kea-dhcp4-server` ativos; `pytest` no clone, com dependências instaladas do zero num venv: **84 passed** |
+| Evidências | `evidencias/deploy/T-DEP-01` a `T-DEP-04` |
 
-**Opção recomendada:** um clone completo do Debian no VirtualBox (snapshot), isolado da rede `lab` (só
-NAT). Assim o DHCP de teste não interfere no laboratório.
+**Validado:** instalação de pacotes, contas técnicas, geração de segredos e TLS, scripts privilegiados e
+sudoers, migrações do banco (do zero), usuários iniciais, unidades systemd, saúde do worker e testes
+automatizados.
 
-1. **[Windows]** `VBoxManage clonevm "Debian 1" --name "Debian-reproducao" --register`. Troque o adaptador 2 da `lab` para uma rede interna `lab-repro`.
-2. **[clone · pedro]** `sudo rm -rf /opt/console-n2 /etc/console-n2 /var/lib/console-n2` para simular uma máquina sem o console.
-3. **[clone · pedro]** siga a §2 a partir do `git clone`.
-4. Registre: a saída completa do setup (`sudo bash deploy/setup.sh 2>&1 | tee setup.log`), o `/saude`, `git describe --tags` e o `pytest` no clone (`python3 -m venv /tmp/v && /tmp/v/bin/pip install -r requirements.txt pytest && /tmp/v/bin/pytest -q tests`).
-5. Anote o que foi **validado** (instalação, migrações, serviços, saúde, testes automatizados) e o que **continua manual** (base da N1 pré-existente, VM base do laboratório, agente no Windows, senhas iniciais, ativação do DHCP).
+**Continua manual ou fora do teste:**
+- a base da N1 (Apache, vsftpd, Postfix, Dovecot, SSH) já existia no clone, porque é pré-requisito;
+- as configurações já existentes de BIND, Kea e Samba e o disco de cotas foram **reaproveitadas** pelo setup, que é idempotente e não as sobrescreve;
+- as senhas iniciais são digitadas;
+- a VM base do laboratório e o agente no Windows não foram reproduzidos;
+- a instalação não foi feita a partir do GitHub pela rede, porque o repositório é privado. O bundle é uma cópia byte a byte do mesmo histórico.
 
 ## 7. Manual operacional
 

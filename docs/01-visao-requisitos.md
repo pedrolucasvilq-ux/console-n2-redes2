@@ -101,7 +101,7 @@ Situação: ✅ atendido e comprovado · 🟡 atendido, evidência pendente · �
 | RNF-DES-01 | Tempo de resposta | tarefas simples terminam em menos de 3 s (medido: 74 ms a 2,9 s) | ✅ |
 | RNF-DES-02 | Prontidão do laboratório | instância P1 pronta em < 60 s (medido: 31 s) | ✅ |
 | RNF-LIM-01 | Limites | upload até 10 MiB; logs truncados; uma tarefa aberta por recurso | ✅ |
-| RNF-MAN-01 | Reprodutibilidade | instalação por script idempotente a partir de clone limpo | 🟡 (T-DEP) |
+| RNF-MAN-01 | Reprodutibilidade | instalação por script idempotente a partir de clone limpo | ✅ (T-DEP) |
 | RNF-MAN-02 | Testes automatizados | pytest cobrindo validação, autorização e adaptadores | ✅ (82) |
 
 ---

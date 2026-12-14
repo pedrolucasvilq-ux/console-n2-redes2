@@ -14,7 +14,7 @@ servidor Debian do laboratório:
 |---|---|
 | Responsável | Pedro Lucas (Engenharia de Software, S4) |
 | Versão | aplicação **3.4.5** (tag `v3.4.5`); tag de avaliação **`entrega-n2`** (commit final com documentação e evidências) |
-| Situação | funcional e testado em VMs; pendências na seção [Limitações](#limitações-e-pendências) |
+| Situação | concluído: todos os testes de aceitação aprovados com evidência (14/12/2026); limitações na seção [Limitações](#limitações-e-pendências) |
 
 ## Problema
 
@@ -77,7 +77,7 @@ O procedimento completo, incluindo o agente do Windows, atualização e reversã
 ## Testes
 
 ```bash
-python3 -m pytest -q tests        # 83 aprovados, 1 ignorado (v3.4.5)
+python3 -m pytest -q tests        # v3.4.5: 84 aprovados no Debian (83 + 1 ignorado fora dele)
 ```
 
 Os scripts do cliente real (Ubuntu) ficam em `tests/ubuntu/`: `prova_samba.sh`, `experimento_smb.sh`,
@@ -109,7 +109,7 @@ Os scripts do cliente real (Ubuntu) ficam em `tests/ubuntu/`: `prova_samba.sh`, 
 - Ao remover um usuário Samba, os arquivos dele continuam no disco e ficam sem dono nomeado.
 - A listagem anônima de compartilhamentos Samba continua exposta pela configuração herdada da N1 (`map to guest`, `[homes]`); os nomes aparecem, mas o acesso sem credencial é negado (ver [docs/08](docs/08-servico-exclusivo.md#achado-de-segurança)).
 - No laboratório, a RAM consumida por instância é medida indiretamente, pela queda da RAM livre do host.
-- As pendências de evidência estão listadas em [docs/06-testes.md](docs/06-testes.md#4-pendências).
+- A reprodução (T-DEP) foi feita num clone da VM com a base da N1 já presente; uma instalação num Debian zerado não foi testada (ver [docs/07 §6](docs/07-implantacao-operacao.md#6-evidência-de-reprodução-t-dep-14122026)).
 
 ## Autoria
 

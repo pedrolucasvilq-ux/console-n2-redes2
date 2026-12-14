@@ -16,4 +16,4 @@ VirtualBox 7.2.16 no Windows 11).
 | `samba/` | T-EXT-01, T-EXT-03 | ver [samba/README.md](samba/README.md) | 3.0.x | prova e CSV do experimento |
 | `samba/` | T-EXT-02 | `T-EXT-02a…g` | 3.4.2 | falha controlada e recuperação |
 | `seguranca/` | T-SEG, T-AUD | ver [seguranca/README.md](seguranca/README.md) | 3.4.4 | 403 no backend; trilha após logout/login |
-| `deploy/` | T-DEP | `setup.log`, `saude.json`, `pytest.txt` | 3.4.2 | pendente |
+| `deploy/` | T-DEP | ver [deploy/README.md](deploy/README.md) | 3.4.5 | reprodução no clone: setup, saúde, serviços, pytest |
