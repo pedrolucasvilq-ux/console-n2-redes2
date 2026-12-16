@@ -41,13 +41,13 @@ configuração vira uma versão que pode ser restaurada.
 
 ```mermaid
 flowchart LR
-  N[Navegador] -- HTTPS 8443 --> W[console-web<br/>Gunicorn/Flask<br/>conta console, sem sudo]
-  W <--> DB[(SQLite<br/>/var/lib/console-n2)]
-  K[console-worker<br/>conta consolexec] <--> DB
-  K -- sudo -n restrito --> S[/usr/local/sbin/console-*<br/>samba, dns, dhcp, base, sistema/]
-  S --> SV[smbd · named · kea · apache2<br/>vsftpd · postfix · dovecot · sshd]
-  K -- SSH por chave<br/>comando forçado --> SSH[consolessh@debian]
-  K -- HTTP + HMAC 8765<br/>rede host-only --> AG[agente no Windows] --> VB[VirtualBox]
+  N["Navegador"] -->|"HTTPS 8443"| W["console-web<br/>Gunicorn/Flask<br/>conta console, sem sudo"]
+  W <--> DB[("SQLite<br/>/var/lib/console-n2")]
+  K["console-worker<br/>conta consolexec"] <--> DB
+  K -->|"sudo -n restrito"| S["/usr/local/sbin/console-*<br/>samba, dns, dhcp, base, sistema"]
+  S --> SV["smbd · named · kea · apache2<br/>vsftpd · postfix · dovecot · sshd"]
+  K -->|"SSH por chave, comando forçado"| SSH["consolessh@debian"]
+  K -->|"HTTP + HMAC 8765, rede host-only"| AG["agente no Windows"] --> VB["VirtualBox"]
 ```
 
 O web **só registra pedidos**. Quem executa é o worker, e o banco só muda depois que a operação é

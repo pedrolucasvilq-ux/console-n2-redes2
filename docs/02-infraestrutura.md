@@ -121,7 +121,7 @@ flowchart LR
   WK[console-worker] --> DB
   WK --> SUDO[scripts console-*]
   SUDO --> SMB[Samba] & BIND & KEA & BASE[Apache/vsftpd/Postfix/Dovecot/SSH]
-  SMB --> DISK[/srv/arquivos (loop ext4 + quotas)/]
+  SMB --> DISK["/srv/arquivos (loop ext4 + quotas)"]
 ```
 
 - O **laboratório depende do DHCP**, porque a prontidão usa a concessão do MAC da instância, e do agente.
