@@ -1,6 +1,6 @@
 # 02 — Infraestrutura e máquinas virtuais
 
-> Inventário conferido em 04/12/2026 com os comandos da [seção 7](#7-coleta-do-inventário)
+> Inventário conferido em 04/12/2026 (disco do Ubuntu em 15/12/2026) com os comandos da [seção 7](#7-coleta-do-inventário)
 > (`VBoxManage showvminfo`, `lsblk`, `ip -br addr`, `lsb_release`).
 
 ## 1. Host físico
@@ -67,7 +67,7 @@
 | VM | Disco (SATA 0-0) | Partições / uso |
 |---|---|---|
 | Debian 1 | `Debian-disk002.vdi`, 20 GiB | `sda1` 18,9 GiB `/`, `sda5` 1,1 GiB swap; mais o loop `arquivos.img` de 2 GiB em `/srv/arquivos` |
-| Ubuntu 1 | `Ubuntu-disk002.vdi` | — |
+| Ubuntu 1 | `Ubuntu-disk002.vdi`, 25 GiB | disco único `sda` de 25 GiB (`lsblk`, 15/12/2026) |
 | BASE-LAB-DEBIAN | disco diferencial do snapshot (`Snapshots/{2deb5518…}.vdi`) | os clones vinculados herdam o snapshot `v1` |
 
 ## 3. Topologia, fluxos e portas
