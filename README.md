@@ -109,6 +109,7 @@ Os scripts do cliente real (Ubuntu) ficam em `tests/ubuntu/`: `prova_samba.sh`, 
 - Ao remover um usuário Samba, os arquivos dele continuam no disco e ficam sem dono nomeado.
 - A listagem anônima de compartilhamentos Samba continua exposta pela configuração herdada da N1 (`map to guest`, `[homes]`); os nomes aparecem, mas o acesso sem credencial é negado (ver [docs/08](docs/08-servico-exclusivo.md#achado-de-segurança)).
 - No laboratório, a RAM consumida por instância é medida indiretamente, pela queda da RAM livre do host.
+- Desenvolvimento em branch única (`main`), sem revisão de código por outra pessoa; o histórico é registrado por versão e tag.
 - A reprodução (T-DEP) foi feita num clone da VM com a base da N1 já presente; uma instalação num Debian zerado não foi testada (ver [docs/07 §6](docs/07-implantacao-operacao.md#6-evidência-de-reprodução-t-dep-14122026)).
 
 ## Autoria

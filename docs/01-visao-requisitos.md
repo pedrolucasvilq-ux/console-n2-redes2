@@ -90,19 +90,19 @@ Situação: ✅ atendido e comprovado · 🟡 atendido, evidência pendente · �
 
 ## 3. Requisitos não funcionais
 
-| ID | Requisito | Critério | Situação |
-|---|---|---|---|
-| RNF-SEG-01 | HTTPS no painel | Gunicorn com TLS na 8443; cookie `HttpOnly`, `Secure`, `SameSite=Strict` | ✅ |
-| RNF-SEG-02 | Privilégio mínimo | web sem sudo; worker com sudo só para 5 scripts fixos que validam os argumentos | ✅ |
-| RNF-SEG-03 | Segredos fora do Git, frontend e logs | segredos em `/etc/console-n2` (0640); senhas em trânsito cifradas com Fernet e apagadas ao fim da tarefa; auditoria sanitizada | ✅ |
-| RNF-SEG-04 | Agente autenticado | HMAC-SHA256 com timestamp ±60 s e proteção contra replay; escuta só na host-only | ✅ |
-| RNF-SEG-05 | CSP sem script inline | cabeçalho `Content-Security-Policy` | ✅ |
-| RNF-CON-01 | Confiabilidade das operações | sucesso só é mostrado depois da confirmação do worker; timeout vira "desconhecido" | ✅ |
-| RNF-DES-01 | Tempo de resposta | tarefas simples terminam em menos de 3 s (medido: 74 ms a 2,9 s) | ✅ |
-| RNF-DES-02 | Prontidão do laboratório | instância P1 pronta em < 60 s (medido: 31 s) | ✅ |
-| RNF-LIM-01 | Limites | upload até 10 MiB; logs truncados; uma tarefa aberta por recurso | ✅ |
-| RNF-MAN-01 | Reprodutibilidade | instalação por script idempotente a partir de clone limpo | ✅ (T-DEP) |
-| RNF-MAN-02 | Testes automatizados | pytest cobrindo validação, autorização e adaptadores | ✅ (82) |
+| ID | Requisito | Prior. | Critério de aceitação | Situação |
+|---|---|---|---|---|
+| RNF-SEG-01 | HTTPS no painel | M | Gunicorn com TLS na 8443; cookie `HttpOnly`, `Secure`, `SameSite=Strict` | ✅ |
+| RNF-SEG-02 | Privilégio mínimo | M | web sem sudo; worker com sudo só para 5 scripts fixos que validam os argumentos | ✅ |
+| RNF-SEG-03 | Segredos fora do Git, frontend e logs | M | segredos em `/etc/console-n2` (0640); senhas em trânsito cifradas com Fernet e apagadas ao fim da tarefa; auditoria sanitizada | ✅ |
+| RNF-SEG-04 | Agente autenticado | M | HMAC-SHA256 com timestamp ±60 s e proteção contra replay; escuta só na host-only | ✅ |
+| RNF-SEG-05 | CSP sem script inline | D | cabeçalho `Content-Security-Policy` | ✅ |
+| RNF-CON-01 | Confiabilidade das operações | M | sucesso só é mostrado depois da confirmação do worker; timeout vira "desconhecido" | ✅ |
+| RNF-DES-01 | Tempo de resposta | D | tarefas simples terminam em menos de 3 s (medido: 74 ms a 2,9 s) | ✅ |
+| RNF-DES-02 | Prontidão do laboratório | D | instância P1 pronta em < 60 s (medido: 31 s) | ✅ |
+| RNF-LIM-01 | Limites | M | upload até 10 MiB; logs truncados; uma tarefa aberta por recurso | ✅ |
+| RNF-MAN-01 | Reprodutibilidade | M | instalação por script idempotente a partir de clone limpo | ✅ (T-DEP) |
+| RNF-MAN-02 | Testes automatizados | D | pytest cobrindo validação, autorização e adaptadores | ✅ (84 no Debian) |
 
 ---
 
@@ -197,5 +197,19 @@ Formato: requisito → componente → teste → evidência → versão. Os teste
 | RF-TAR-01 | `app/tarefas.py`, `app/worker.py` | `test_worker.py` | — | v3.0.0 |
 
 ## 6. Pendências e limitações
-Estão consolidadas em [06-testes.md § Pendências](06-testes.md#pendências) e no
-[README](../README.md#limitações-e-pendências).
+
+**Pendências de requisito:** nenhuma. Todos os RF e RNF estão atendidos e comprovados (situação em 14/12/2026).
+
+**Limitações conhecidas** (não são defeitos abertos; estão também no README):
+
+| Limitação | Impacto | Onde está descrita |
+|---|---|---|
+| Certificado TLS autoassinado | o navegador mostra aviso; a impressão digital é conferida na instalação | [07](07-implantacao-operacao.md) |
+| Um servidor administrado (`debian`) | o escopo por servidor existe no modelo, mas não há segundo servidor | [03](03-arquitetura.md) |
+| Sem expurgo automático de auditoria, sessões revogadas e tentativas de login | a retenção é indefinida | [03 § Retenção](03-arquitetura.md#retenção) |
+| Arquivos de usuário Samba removido ficam no disco | retenção deliberada, sem dono nomeado | [03](03-arquitetura.md), [ADR-004](adr/ADR-004-servico-exclusivo-samba.md) |
+| Listagem anônima dos nomes de compartilhamento (herdada da N1) | os nomes aparecem; o acesso sem credencial é negado | [08 § Achado de segurança](08-servico-exclusivo.md#achado-de-segurança) |
+| RAM por instância medida indiretamente | o consumo é a queda da RAM livre do host | [05](05-implementacao.md) |
+| Leitura do experimento servida pelo cache do servidor | a leitura mede rede e CPU, não o disco | [08](08-servico-exclusivo.md#análise) |
+| Reprodução feita num clone com a base da N1 presente | instalação num Debian zerado não testada | [07 §6](07-implantacao-operacao.md#6-evidência-de-reprodução-t-dep-14122026) |
+| Desenvolvimento em branch única, sem revisão de código por outra pessoa | o enunciado recomenda, mas não exige | [README](../README.md) |

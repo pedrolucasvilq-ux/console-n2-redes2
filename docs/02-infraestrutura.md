@@ -185,6 +185,16 @@ No **Ubuntu**: `lsb_release -d; ip -br link`.
 
 ## 8. Recriação das VMs
 
+**Obtenção das bases em local autorizado** (os discos das VMs não vão para o Git):
+
+| Base | Onde obter | Verificação |
+|---|---|---|
+| Debian 13 (servidor e base do laboratório) | imagem *netinst* amd64 em https://www.debian.org/distrib/ | conferir o `SHA256SUMS` publicado junto da imagem |
+| Ubuntu Desktop 26.04 LTS (cliente) | https://ubuntu.com/download/desktop | conferir o `SHA256SUMS` publicado pela Canonical |
+| VirtualBox 7.2.16 | https://www.virtualbox.org/wiki/Downloads | instalador oficial da Oracle |
+| Imagem-base do laboratório (`BASE-LAB-DEBIAN`, snapshot `v1`) | construída pela receita `infra/lab/preparar-base.sh` | SHA-256 do disco registrado em `app/lab/config.py` (`D03043C3…F653146B6`) e mostrado no catálogo do console |
+
+
 1. **Debian:** instalar Debian 13 com 2 vCPU, 4 GiB, os 3 adaptadores da seção 2 e IPs fixos na
    `enp0s8` e na `enp0s9`. Instalar a base da N1 (Apache, vsftpd, Postfix, Dovecot, SSH). Em seguida,
    clonar o repositório e rodar `sudo bash deploy/setup.sh` ([07](07-implantacao-operacao.md)).

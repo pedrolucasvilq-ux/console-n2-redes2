@@ -61,6 +61,14 @@ curl -sk https://127.0.0.1:8443/saude; echo
 
 ## 3. Versão implantada
 
+| Identificação | Valor |
+|---|---|
+| Tag de avaliação | **`entrega-n2`**: commit final com código, documentação e evidências. O hash é obtido com `git rev-parse --short entrega-n2` e informado ao professor junto com a URL (um documento não pode conter o hash do próprio commit) |
+| Versão da aplicação demonstrada | **3.4.5**, tag `v3.4.5`, commit `65be106`. Os commits entre `v3.4.5` e `entrega-n2` só mudam documentação e evidências |
+| Implantada nas VMs | `Debian 1` com v3.4.5 (rodapé e `/saude`); reprodução no clone `Debian-reproducao` a partir de `v3.4.5` (T-DEP) |
+
+Como conferir na máquina:
+
 - **Código:** `git -C ~/console-n2 describe --tags` e `git rev-parse --short HEAD`.
 - **Aplicação:** rodapé do menu (`v3.4.5`) e `/saude` → `"versao"`.
 - **Banco:** `sudo python3 -c "import sqlite3; print(sqlite3.connect('/var/lib/console-n2/console.db').execute('PRAGMA user_version').fetchone()[0])"` → `5`.

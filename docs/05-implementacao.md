@@ -115,7 +115,32 @@ Cada script recebe um **subcomando** e argumentos validados. Não existe "execut
 | `console-sistema` | hostname `<nome>` | hostname RFC 1123 |
 | `console-ssh-op` | identidade, estado, disco | comando forçado: ignora qualquer outra entrada |
 
-## 7. Laboratório virtual
+## 7. Agente do host (Windows)
+
+| Item | Valor |
+|---|---|
+| Código | `agente/agente_lab.py`: um único arquivo, só biblioteca padrão do Python (`http.server`, `hmac`, `subprocess`) |
+| Instalação | `agente/instalar-agente.ps1`, rodado pelo **usuário comum** do Windows. Cria `C:\lab-agente`, copia o agente, cria `agente.json` a partir do exemplo e restringe `lab-agente.key` ao usuário atual (`icacls`) |
+| Firewall | regra criada **uma vez** por um administrador (o instalador mostra o comando): entrada TCP 8765, local 192.168.56.1, remoto só 192.168.56.10 |
+| Execução | `Start-Process pyw -ArgumentList '-3','C:\lab-agente\agente_lab.py' -WindowStyle Hidden`, sem janela e **sem** privilégio de administrador. Parar: `Get-Process pythonw \| Stop-Process` |
+| Log | `C:\lab-agente\agente.log` (origem, rota, resultado; nunca a senha) |
+| Operações | `GET /inventario`, `POST /criar`, `/iniciar`, `/desligar`, `/excluir`, `/limpar-dmi`, `/operacao` (contrato em [04 §3](04-api.md#3-agente-do-laboratório-host-windows)) |
+| Proteções | origem permitida; HMAC-SHA256 com janela de ±60 s e anti-replay; corpo ≤ 64 KiB; só toca VMs `lab-*` com a marca `lab/papel=instancia`; nunca liga nem altera a imagem-base |
+
+### `agente.json` (exemplo sem segredos: `agente/agente.json.example`)
+
+| Campo | Exemplo | Como preencher |
+|---|---|---|
+| `escutar` | `192.168.56.1` | IP do Windows na rede host-only (`ipconfig`, adaptador VirtualBox Host-Only) |
+| `porta` | `8765` | igual a `LAB_AGENTE_URL` no `console.env` |
+| `origens_permitidas` | `["192.168.56.10"]` | IP host-only do Debian |
+| `arquivo_chave` | `lab-agente.key` | cópia de `/etc/console-n2/lab-agente.key` (gerada pelo setup; nunca vai para o Git) |
+| `vboxmanage` | `C:\\Program Files\\Oracle\\VirtualBox\\VBoxManage.exe` | caminho da instalação do VirtualBox |
+| `imagem_base`, `snapshot` | `BASE-LAB-DEBIAN`, `v1` | nome da VM base e do snapshot (iguais ao catálogo em `app/lab/config.py`) |
+| `rede_interna` | `lab` | rede interna do VirtualBox onde o Kea entrega IP |
+| `perfis` | P1 1/1024, P2 2/2048 | iguais a `PERFIS` do console |
+
+## 8. Laboratório virtual
 
 ### Catálogo e imagem
 | Campo | Valor |
@@ -168,7 +193,7 @@ stateDiagram-v2
   - VM que sumiu do host → a exclusão é concluída (404 do agente);
   - falha na limpeza → registrada para ação manual.
 
-## 8. Como preparar a aplicação (resumo; detalhes em [07](07-implantacao-operacao.md))
+## 9. Como preparar a aplicação (resumo; detalhes em [07](07-implantacao-operacao.md))
 
 | Onde | Usuário | Comando |
 |---|---|---|
