@@ -113,6 +113,5 @@ Os scripts do cliente real (Ubuntu) ficam em `tests/ubuntu/`: `prova_samba.sh`, 
 
 ## Autoria
 
-O código do console v3 foi desenvolvido por Pedro Lucas com assistência de IA (Claude, Anthropic). Os
-commits correspondentes têm a linha `Co-Authored-By`. As decisões, a validação em VMs e os testes de
-aceitação foram executados pelo responsável.
+O código do console v3 foi desenvolvido por Pedro Lucas com assistência de uma ferramenta de IA. As
+decisões, a validação em VMs e os testes de aceitação foram executados pelo responsável.
