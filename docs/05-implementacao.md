@@ -51,7 +51,19 @@ Por isso validação e geração de configuração são testadas sem root e sem 
 | Bootstrap 5, Chart.js | interface (arquivos locais em `app/static`) | — |
 | pytest | testes (só no ambiente de desenvolvimento) | — |
 
-As versões exatas instaladas ficam em `/opt/console-n2/requirements.lock`, gerado pelo setup com `pip freeze`.
+As versões exatas instaladas na VM `Debian 1` (v3.4.5) estão versionadas em [`requirements.lock`](../requirements.lock) e são estas:
+
+| Pacote | Versão |
+|---|---|
+| Flask | 3.1.3 |
+| Werkzeug | 3.1.9 |
+| Jinja2 | 3.1.6 |
+| gunicorn | 23.0.0 |
+| cryptography | 51.0.0 |
+| psutil | 7.2.2 |
+| blinker, click, itsdangerous, MarkupSafe, packaging, cffi, pycparser | 1.9.0, 8.5.1, 2.2.0, 3.0.4, 26.4, 2.1.1, 3.12 |
+
+O setup grava de novo `/opt/console-n2/requirements.lock` com `pip freeze` em cada instalação. Para instalar exatamente essas versões: `pip install -r requirements.lock`.
 
 ## 3. Contas técnicas, diretórios e permissões
 

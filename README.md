@@ -71,6 +71,9 @@ Depois da instalação, o console fica em:
 - `https://192.168.56.10:8443`, pelo Windows (rede host-only);
 - `https://192.168.100.10:8443`, pela rede interna do laboratório.
 
+Dependências Python: [`requirements.txt`](requirements.txt) (faixas) e [`requirements.lock`](requirements.lock)
+(versões exatas implantadas).
+
 O procedimento completo, incluindo o agente do Windows, atualização e reversão, está em
 [docs/07-implantacao-operacao.md](docs/07-implantacao-operacao.md).
 

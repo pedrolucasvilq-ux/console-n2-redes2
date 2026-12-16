@@ -9,7 +9,7 @@ Convenção: cada bloco indica **[máquina · usuário]**.
 | Debian | 13 (trixie), com a base da N1 já instalada: Apache 2.4, vsftpd, Postfix, Dovecot, OpenSSH |
 | Python | 3 do Debian 13 (`python3-venv`) |
 | Pacotes instalados pelo setup | `python3-venv quota samba smbclient openssl sudo bind9 bind9-dnsutils kea-dhcp4-server tcpdump` |
-| Dependências Python | `requirements.txt` (faixas); versões exatas registradas em `/opt/console-n2/requirements.lock` |
+| Dependências Python | `requirements.txt` (faixas aceitas) e [`requirements.lock`](../requirements.lock) (versões exatas da implantação: Flask 3.1.3, gunicorn 23.0.0, cryptography 51.0.0, psutil 7.2.2…) |
 | Rede | interfaces da [02](02-infraestrutura.md); Internet pela NAT durante a instalação |
 | Host | VirtualBox 7.2.x e Python 3 no Windows (para o agente) |
 
