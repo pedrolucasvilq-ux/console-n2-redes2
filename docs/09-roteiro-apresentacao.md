@@ -13,7 +13,7 @@ Versão apresentada: aplicação 3.4.5, tag de avaliação **`entrega-n2`** (con
 | Console | instância anterior excluída, para que a cota permita uma nova solicitação ao vivo |
 | Ubuntu | terminal aberto na pasta dos scripts (`prova_samba.sh`, `dns_cliente.sh`, `dhcp_cliente.sh`); Remmina aberto |
 | Arquivos | CSV e tabela do experimento abertos em [08](08-servico-exclusivo.md); repositório no GitHub aberto |
-| GitHub | logado no navegador; repositório **privado**. Na hora, dar acesso ao professor: Settings → Collaborators → Add people → usuário dele (Read, se houver a opção). Ele aceita pelo e-mail ou por `github.com/pedrolucasvilq-ux/console-n2-redes2/invitations` |
+| GitHub | repositório **público**: https://github.com/pedrolucasvilq-ux/console-n2-redes2 (link enviado ao professor); aberto no navegador na tag `entrega-n2` |
 
 ## Roteiro
 
